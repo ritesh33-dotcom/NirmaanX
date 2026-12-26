@@ -1503,6 +1503,380 @@ namespace NirmaanX.Web.DAL
             return schools;
         }
 
+        // =====================================================
+        // GET SCHOOL APPROVAL QUEUE
+        // =====================================================
+
+        public DataTable GetSchoolApprovalQueue(int reviewerUserId)
+        {
+            // Validate authenticated reviewer ID
+            if (reviewerUserId <= 0)
+            {
+                throw new ArgumentException(
+                    "Invalid reviewer user ID.",
+                    nameof(reviewerUserId));
+            }
+
+            // Create result table
+            DataTable schools = new DataTable();
+
+            const string query = @"
+
+        SELECT
+
+            -- =========================================
+            -- SCHOOL INFORMATION
+            -- =========================================
+
+            s.SchoolID,
+
+            s.UDISECode,
+
+            s.SchoolName,
+
+            s.SchoolType,
+
+            s.VillageOrCity,
+
+            s.Taluka,
+
+            s.District,
+
+            s.State,
+
+            s.VerificationStatus,
+
+            s.CreatedAt,
+
+            s.UpdatedAt,
+
+
+            -- =========================================
+            -- PRIMARY REPRESENTATIVE INFORMATION
+            -- =========================================
+
+            sm.SchoolMemberID,
+
+            sm.UserID AS RepresentativeUserID,
+
+            representative.FullName AS RepresentativeName,
+
+            sm.Designation,
+
+            sm.JoinedAt AS RepresentativeJoinedAt
+
+
+        FROM dbo.Schools AS s
+
+
+        -- Retrieve active primary school membership
+        LEFT JOIN dbo.SchoolMembers AS sm
+
+            ON sm.SchoolID = s.SchoolID
+
+            AND sm.IsPrimary = 1
+
+            AND sm.IsActive = 1
+
+
+        -- Retrieve primary representative information
+        LEFT JOIN dbo.Users AS representative
+
+            ON representative.UserID = sm.UserID
+
+
+        WHERE
+
+            -- =========================================
+            -- VERIFY REVIEWER AUTHORIZATION
+            -- =========================================
+
+            EXISTS
+            (
+                SELECT 1
+
+                FROM dbo.Users AS reviewer
+
+                INNER JOIN dbo.UserRoles AS ur
+                    ON ur.UserID = reviewer.UserID
+
+                INNER JOIN dbo.Roles AS r
+                    ON r.RoleID = ur.RoleID
+
+                WHERE reviewer.UserID = @ReviewerUserID
+
+                  AND reviewer.IsActive = 1
+
+                  AND r.IsActive = 1
+
+                  AND
+                  (
+                      r.RoleName = @AdministratorRole
+
+                      OR r.RoleName = @VerifierRole
+                  )
+            )
+
+
+            -- =========================================
+            -- PREVENT REVIEWING OWN SCHOOL
+            -- =========================================
+
+            AND NOT EXISTS
+            (
+                SELECT 1
+
+                FROM dbo.SchoolMembers AS ownMembership
+
+                WHERE ownMembership.SchoolID = s.SchoolID
+
+                  AND ownMembership.UserID = @ReviewerUserID
+
+                  AND ownMembership.IsActive = 1
+            )
+
+
+            -- =========================================
+            -- VALID SCHOOL VERIFICATION STATUSES
+            -- =========================================
+
+            AND s.VerificationStatus IN
+            (
+                N'Pending',
+                N'Approved',
+                N'Rejected',
+                N'ChangesRequested'
+            )
+
+
+        -- =========================================
+        -- REVIEW PRIORITY AND SORTING
+        -- =========================================
+
+        ORDER BY
+
+            CASE s.VerificationStatus
+
+                WHEN N'Pending' THEN 1
+
+                WHEN N'ChangesRequested' THEN 2
+
+                WHEN N'Approved' THEN 3
+
+                WHEN N'Rejected' THEN 4
+
+                ELSE 5
+
+            END,
+
+            -- Oldest pending registrations first
+            CASE
+                WHEN s.VerificationStatus = N'Pending'
+                THEN s.CreatedAt
+            END ASC,
+
+            -- Latest remaining registrations first
+            s.CreatedAt DESC,
+
+            -- Stable ordering
+            s.SchoolID ASC;
+    ";
+
+            using (SqlConnection con =
+                DatabaseHelper.GetConnection())
+            {
+                using (SqlCommand cmd =
+                    new SqlCommand(query, con))
+                {
+                    // Configure command
+                    cmd.CommandType = CommandType.Text;
+
+                    // Authenticated reviewer user ID
+                    cmd.Parameters.Add(
+                        "@ReviewerUserID",
+                        SqlDbType.Int
+                    ).Value = reviewerUserId;
+
+                    // Administrator role
+                    cmd.Parameters.Add(
+                        "@AdministratorRole",
+                        SqlDbType.NVarChar,
+                        50
+                    ).Value = "Administrator";
+
+                    // Verifier role
+                    cmd.Parameters.Add(
+                        "@VerifierRole",
+                        SqlDbType.NVarChar,
+                        50
+                    ).Value = "Verifier";
+
+                    // Open SQL Server connection
+                    con.Open();
+
+                    // Execute query
+                    using (SqlDataReader reader =
+                        cmd.ExecuteReader())
+                    {
+                        schools.Load(reader);
+                    }
+                }
+            }
+
+            // Return authorized school approval records
+            return schools;
+        }
+
+        public DataRow GetSchoolApprovalDetails(int schoolId, int reviewerUserId)
+        {
+            if (schoolId <= 0)
+                throw new ArgumentOutOfRangeException(nameof(schoolId));
+
+            if (reviewerUserId <= 0)
+                throw new ArgumentOutOfRangeException(nameof(reviewerUserId));
+
+            const string query = @"
+                SELECT TOP (2)
+                    s.SchoolID, s.UDISECode, s.SchoolName, s.SchoolType,
+                    s.Address, s.VillageOrCity, s.Taluka, s.District,
+                    s.State, s.Pincode, s.ContactNumber,
+                    s.VerificationStatus, s.CreatedAt, s.UpdatedAt, s.RowVersion,
+                    sm.SchoolMemberID, sm.UserID AS RepresentativeUserID,
+                    rep.FullName AS RepresentativeName, sm.Designation,
+                    sm.JoinedAt AS RepresentativeJoinedAt
+                FROM dbo.Schools AS s
+                LEFT JOIN dbo.SchoolMembers AS sm
+                    ON sm.SchoolID = s.SchoolID
+                   AND sm.IsPrimary = 1 AND sm.IsActive = 1
+                LEFT JOIN dbo.Users AS rep ON rep.UserID = sm.UserID
+                WHERE s.SchoolID = @SchoolID
+                  AND s.VerificationStatus IN
+                      (N'Pending', N'Approved', N'Rejected', N'ChangesRequested')
+                  AND EXISTS
+                  (
+                      SELECT 1
+                      FROM dbo.Users AS reviewer
+                      INNER JOIN dbo.UserRoles AS ur ON ur.UserID = reviewer.UserID
+                      INNER JOIN dbo.Roles AS r ON r.RoleID = ur.RoleID
+                      WHERE reviewer.UserID = @ReviewerUserID
+                        AND reviewer.IsActive = 1 AND r.IsActive = 1
+                        AND r.RoleName IN (N'Administrator', N'Verifier')
+                  )
+                  AND NOT EXISTS
+                  (
+                      SELECT 1
+                      FROM dbo.SchoolMembers AS ownMembership
+                      WHERE ownMembership.SchoolID = s.SchoolID
+                        AND ownMembership.UserID = @ReviewerUserID
+                        AND ownMembership.IsActive = 1
+                  );";
+
+            DataTable details = new DataTable();
+            using (SqlConnection con = DatabaseHelper.GetConnection())
+            using (SqlCommand cmd = new SqlCommand(query, con))
+            {
+                cmd.Parameters.Add("@SchoolID", SqlDbType.Int).Value = schoolId;
+                cmd.Parameters.Add("@ReviewerUserID", SqlDbType.Int).Value = reviewerUserId;
+                con.Open();
+                using (SqlDataReader reader = cmd.ExecuteReader())
+                {
+                    details.Load(reader);
+                }
+            }
+
+            if (details.Rows.Count > 1)
+                throw new InvalidOperationException("Multiple active primary memberships found.");
+
+            return details.Rows.Count == 0 ? null : details.Rows[0];
+        }
+
+        public bool ReviewSchoolRegistration(
+            int schoolId, int reviewerUserId, string decision,
+            string remarks, byte[] expectedRowVersion)
+        {
+            if (schoolId <= 0 || reviewerUserId <= 0)
+                return false;
+
+            if (expectedRowVersion == null || expectedRowVersion.Length != 8)
+                return false;
+
+            if (decision != "Approved" && decision != "Rejected" &&
+                decision != "ChangesRequested")
+                return false;
+
+            remarks = (remarks ?? string.Empty).Trim();
+            if (remarks.Length > 500 ||
+                (decision != "Approved" && remarks.Length == 0))
+                return false;
+
+            const string sql = @"
+                DECLARE @now datetime2(7) = SYSUTCDATETIME();
+
+                UPDATE s
+                SET VerificationStatus = @Decision, UpdatedAt = @now
+                FROM dbo.Schools AS s
+                WHERE s.SchoolID = @SchoolID
+                  AND s.VerificationStatus = N'Pending'
+                  AND s.RowVersion = @Version
+                  AND EXISTS
+                  (
+                      SELECT 1
+                      FROM dbo.Users AS u
+                      JOIN dbo.UserRoles AS ur ON ur.UserID = u.UserID
+                      JOIN dbo.Roles AS r ON r.RoleID = ur.RoleID
+                      WHERE u.UserID = @ReviewerID
+                        AND u.IsActive = 1 AND r.IsActive = 1
+                        AND r.RoleName IN (N'Administrator', N'Verifier')
+                  )
+                  AND NOT EXISTS
+                  (
+                      SELECT 1 FROM dbo.SchoolMembers AS sm
+                      WHERE sm.SchoolID = s.SchoolID
+                        AND sm.UserID = @ReviewerID AND sm.IsActive = 1
+                  );
+
+                IF @@ROWCOUNT <> 1
+                BEGIN
+                    SET @Saved = 0;
+                    RETURN;
+                END;
+
+                INSERT INTO dbo.SchoolApprovalHistory
+                    (SchoolID, ReviewerUserID, Decision, Remarks, ReviewedAt)
+                VALUES
+                    (@SchoolID, @ReviewerID, @Decision, @Remarks, @now);
+
+                SET @Saved = 1;";
+
+            using (SqlConnection con = DatabaseHelper.GetConnection())
+            {
+                con.Open();
+                using (SqlTransaction tx = con.BeginTransaction(IsolationLevel.Serializable))
+                using (SqlCommand cmd = new SqlCommand(sql, con, tx))
+                {
+                    cmd.Parameters.Add("@SchoolID", SqlDbType.Int).Value = schoolId;
+                    cmd.Parameters.Add("@ReviewerID", SqlDbType.Int).Value = reviewerUserId;
+                    cmd.Parameters.Add("@Decision", SqlDbType.NVarChar, 20).Value = decision;
+                    cmd.Parameters.Add("@Version", SqlDbType.Binary, 8).Value = expectedRowVersion;
+                    cmd.Parameters.Add("@Remarks", SqlDbType.NVarChar, 500).Value =
+                        remarks.Length == 0 ? (object)DBNull.Value : remarks;
+
+                    SqlParameter saved = cmd.Parameters.Add("@Saved", SqlDbType.Bit);
+                    saved.Direction = ParameterDirection.Output;
+                    cmd.ExecuteNonQuery();
+
+                    if (!true.Equals(saved.Value))
+                    {
+                        tx.Rollback();
+                        return false;
+                    }
+
+                    tx.Commit();
+                    return true;
+                }
+            }
+        }
+
         private static object GetDbValue(string value)
         {
             return string.IsNullOrWhiteSpace(value)

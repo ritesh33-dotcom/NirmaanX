@@ -154,6 +154,8 @@
     <Content Include="Pages\Account\Login.aspx" />
     <Content Include="Pages\School\EditSchoolProfile.aspx" />
     <Content Include="Pages\School\MySchools.aspx" />
+    <Content Include="Pages\School\SchoolApprovalDetails.aspx" />
+    <Content Include="Pages\School\SchoolApprovalQueue.aspx" />
     <Content Include="Pages\School\SchoolMembers.aspx" />
     <Content Include="Pages\School\SchoolProfile.aspx" />
     <Content Include="Pages\School\SchoolRegistration.aspx" />
@@ -269,6 +271,7 @@
     </Compile>
     <Compile Include="Helpers\SessionHelper.cs" />
     <Compile Include="Helpers\PasswordHelper.cs" />
+    <Compile Include="Helpers\SessionRenewalHelper.cs" />
     <Compile Include="Models\SchoolMemberModel.cs" />
     <Compile Include="Models\SchoolModel.cs" />
     <Compile Include="Models\UserModel.cs" />
@@ -292,6 +295,20 @@
     </Compile>
     <Compile Include="Pages\School\MySchools.aspx.designer.cs">
       <DependentUpon>MySchools.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="Pages\School\SchoolApprovalDetails.aspx.cs">
+      <DependentUpon>SchoolApprovalDetails.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Pages\School\SchoolApprovalDetails.aspx.designer.cs">
+      <DependentUpon>SchoolApprovalDetails.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="Pages\School\SchoolApprovalQueue.aspx.cs">
+      <DependentUpon>SchoolApprovalQueue.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Pages\School\SchoolApprovalQueue.aspx.designer.cs">
+      <DependentUpon>SchoolApprovalQueue.aspx</DependentUpon>
     </Compile>
     <Compile Include="Pages\School\SchoolMembers.aspx.cs">
       <DependentUpon>SchoolMembers.aspx</DependentUpon>

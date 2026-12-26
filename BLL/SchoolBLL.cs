@@ -7,7 +7,6 @@ using System.Text.RegularExpressions;
 using NirmaanX.Web.DAL;
 using NirmaanX.Web.Helpers;
 using NirmaanX.Web.Models;
-
 namespace NirmaanX.Web.BLL
 {
     public class SchoolBLL
@@ -1493,6 +1492,196 @@ namespace NirmaanX.Web.BLL
             member = null;
             representativeName = null;
 
+            return false;
+        }
+
+        public bool TryGetSchoolApprovalQueue(out DataTable schools, out string message)
+        {
+            schools = null;
+            message = string.Empty;
+
+            try
+            {
+                if (!SessionHelper.IsLoggedIn())
+                {
+                    message = "Please log in to review schools.";
+                    return false;
+                }
+
+                int reviewerUserId = SessionHelper.GetUserID();
+                if (reviewerUserId <= 0 ||
+                    (!SessionHelper.HasRole("Administrator") && !SessionHelper.HasRole("Verifier")))
+                {
+                    message = "You are not authorized to review schools.";
+                    return false;
+                }
+
+                schools = schoolDAL.GetSchoolApprovalQueue(reviewerUserId);
+                if (schools != null)
+                    return true;
+            }
+            catch (SqlException ex)
+            {
+                Trace.TraceError("School approval queue SQL error: {0}", ex.Number);
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError("School approval queue error: {0}", ex.GetType().Name);
+            }
+
+            message = "Unable to load school registrations. Please try again later.";
+            return false;
+        }
+
+        public bool TryGetSchoolApprovalDetails(
+            int schoolId, out DataRow school, out string message)
+        {
+            school = null;
+            message = string.Empty;
+
+            try
+            {
+                if (!SessionHelper.IsLoggedIn())
+                {
+                    message = "Please log in to review schools.";
+                    return false;
+                }
+
+                int reviewerUserId = SessionHelper.GetUserID();
+                if (reviewerUserId <= 0 ||
+                    (!SessionHelper.HasRole("Administrator") && !SessionHelper.HasRole("Verifier")))
+                {
+                    message = "You are not authorized to review schools.";
+                    return false;
+                }
+
+                if (schoolId <= 0)
+                {
+                    message = "Invalid school ID.";
+                    return false;
+                }
+
+                school = schoolDAL.GetSchoolApprovalDetails(schoolId, reviewerUserId);
+                if (school == null)
+                {
+                    message = "School not found or access denied.";
+                    return false;
+                }
+
+                return true;
+            }
+            catch (SqlException ex)
+            {
+                Trace.TraceError("School approval details SQL error: {0}", ex.Number);
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError("School approval details error: {0}", ex.GetType().Name);
+            }
+
+            message = "Unable to load school details. Please try again later.";
+            return false;
+        }
+
+        public bool TryReviewSchoolRegistration(
+            int schoolId, string decision, string remarks,
+            byte[] expectedRowVersion, out string message)
+        {
+            try
+            {
+                if (!SessionHelper.IsLoggedIn())
+                {
+                    message = "Please log in again.";
+                    return false;
+                }
+
+                int reviewerUserId = SessionHelper.GetUserID();
+                if (reviewerUserId <= 0 ||
+                    (!SessionHelper.HasRole("Administrator") &&
+                     !SessionHelper.HasRole("Verifier")))
+                {
+                    message = "You are not authorized to review schools.";
+                    return false;
+                }
+
+                if (schoolId <= 0)
+                {
+                    message = "Invalid school ID.";
+                    return false;
+                }
+
+                if (expectedRowVersion == null || expectedRowVersion.Length != 8)
+                {
+                    message = "Please reload the school details before reviewing.";
+                    return false;
+                }
+
+                decision = (decision ?? string.Empty).Trim();
+                remarks = (remarks ?? string.Empty).Trim();
+
+                if (remarks.Length > 500)
+                {
+                    message = "Review remarks cannot exceed 500 characters.";
+                    return false;
+                }
+
+                string successMessage;
+                switch (decision)
+                {
+                    case "Approved":
+                        successMessage = "School registration approved.";
+                        break;
+
+                    case "Rejected":
+                        if (remarks.Length == 0)
+                        {
+                            message = "Please enter a reason for rejection.";
+                            return false;
+                        }
+                        successMessage = "School registration rejected.";
+                        break;
+
+                    case "ChangesRequested":
+                        if (remarks.Length == 0)
+                        {
+                            message = "Please specify the required changes.";
+                            return false;
+                        }
+                        successMessage = "Changes requested successfully.";
+                        break;
+
+                    default:
+                        message = "Invalid review decision.";
+                        return false;
+                }
+
+                bool saved = schoolDAL.ReviewSchoolRegistration(
+                    schoolId, reviewerUserId, decision, remarks, expectedRowVersion);
+
+                if (!saved)
+                {
+                    message = "Review not saved. The record or your access may have changed. Please refresh.";
+                    return false;
+                }
+
+                message = successMessage;
+                return true;
+            }
+            catch (SqlException ex)
+            {
+                Trace.TraceError("School review SQL error: {0}", ex.Number);
+                if (ex.Number == 1205)
+                {
+                    message = "The transaction was rolled back. Refresh before trying again.";
+                    return false;
+                }
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError("School review failed: {0}", ex.GetType().Name);
+            }
+
+            message = "Could not confirm the review. Refresh and check the school status before retrying.";
             return false;
         }
 
