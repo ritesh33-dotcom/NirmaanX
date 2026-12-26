@@ -152,6 +152,11 @@
     <Content Include="favicon.ico" />
     <Content Include="Global.asax" />
     <Content Include="Pages\Account\Login.aspx" />
+    <Content Include="Pages\School\EditSchoolProfile.aspx" />
+    <Content Include="Pages\School\MySchools.aspx" />
+    <Content Include="Pages\School\SchoolMembers.aspx" />
+    <Content Include="Pages\School\SchoolProfile.aspx" />
+    <Content Include="Pages\School\SchoolRegistration.aspx" />
     <Content Include="Scripts\bootstrap.bundle.js" />
     <Content Include="Scripts\bootstrap.bundle.min.js" />
     <Content Include="Scripts\bootstrap.esm.js" />
@@ -238,6 +243,7 @@
     </Compile>
     <Compile Include="App_Start\RouteConfig.cs" />
     <Compile Include="BLL\AuthBLL.cs" />
+    <Compile Include="BLL\SchoolBLL.cs" />
     <Compile Include="Contact.aspx.cs">
       <DependentUpon>Contact.aspx</DependentUpon>
       <SubType>ASPXCodeBehind</SubType>
@@ -246,6 +252,7 @@
       <DependentUpon>Contact.aspx</DependentUpon>
     </Compile>
     <Compile Include="DAL\DatabaseHelper.cs" />
+    <Compile Include="DAL\SchoolDAL.cs" />
     <Compile Include="DAL\UserDAL.cs" />
     <Compile Include="Default.aspx.cs">
       <DependentUpon>Default.aspx</DependentUpon>
@@ -262,6 +269,8 @@
     </Compile>
     <Compile Include="Helpers\SessionHelper.cs" />
     <Compile Include="Helpers\PasswordHelper.cs" />
+    <Compile Include="Models\SchoolMemberModel.cs" />
+    <Compile Include="Models\SchoolModel.cs" />
     <Compile Include="Models\UserModel.cs" />
     <Compile Include="Pages\Account\Login.aspx.cs">
       <DependentUpon>Login.aspx</DependentUpon>
@@ -269,6 +278,41 @@
     </Compile>
     <Compile Include="Pages\Account\Login.aspx.designer.cs">
       <DependentUpon>Login.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="Pages\School\EditSchoolProfile.aspx.cs">
+      <DependentUpon>EditSchoolProfile.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Pages\School\EditSchoolProfile.aspx.designer.cs">
+      <DependentUpon>EditSchoolProfile.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="Pages\School\MySchools.aspx.cs">
+      <DependentUpon>MySchools.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Pages\School\MySchools.aspx.designer.cs">
+      <DependentUpon>MySchools.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="Pages\School\SchoolMembers.aspx.cs">
+      <DependentUpon>SchoolMembers.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Pages\School\SchoolMembers.aspx.designer.cs">
+      <DependentUpon>SchoolMembers.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="Pages\School\SchoolProfile.aspx.cs">
+      <DependentUpon>SchoolProfile.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Pages\School\SchoolProfile.aspx.designer.cs">
+      <DependentUpon>SchoolProfile.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="Pages\School\SchoolRegistration.aspx.cs">
+      <DependentUpon>SchoolRegistration.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Pages\School\SchoolRegistration.aspx.designer.cs">
+      <DependentUpon>SchoolRegistration.aspx</DependentUpon>
     </Compile>
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Site.Master.cs">
@@ -296,11 +340,6 @@
   <ItemGroup>
     <Folder Include="App_Data\" />
     <Folder Include="Assets\Icons\" />
-    <Folder Include="Pages\Admin\" />
-    <Folder Include="Pages\Authority\" />
-    <Folder Include="Pages\School\" />
-    <Folder Include="Pages\Supporter\" />
-    <Folder Include="Pages\Verifier\" />
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />
