@@ -351,4 +351,31 @@
     </PropertyGroup>
     <Error Condition="!Exists('packages\Microsoft.CodeDom.Providers.DotNetCompilerPlatform.2.0.1\build\net46\Microsoft.CodeDom.Providers.DotNetCompilerPlatform.props')" Text="$([System.String]::Format('$(ErrorText)', 'packages\Microsoft.CodeDom.Providers.DotNetCompilerPlatform.2.0.1\build\net46\Microsoft.CodeDom.Providers.DotNetCompilerPlatform.props'))" />
   </Target>
+  <ItemGroup>
+    <Compile Include="BLL\InfrastructureRequirementsBLL.cs" />
+    <Compile Include="DAL\InfrastructureRequirementsDAL.cs" />
+    <Compile Include="Models\InfrastructureModels.cs" />
+    <Content Include="Pages\Requirements\FacilityAssessment.aspx" />
+    <Compile Include="Pages\Requirements\FacilityAssessment.aspx.cs">
+      <DependentUpon>FacilityAssessment.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="Pages\Requirements\FacilityAssessment.aspx.designer.cs">
+      <DependentUpon>FacilityAssessment.aspx</DependentUpon>
+    </Compile>
+    <Content Include="Pages\Requirements\MyRequirements.aspx" />
+    <Compile Include="Pages\Requirements\MyRequirements.aspx.cs">
+      <DependentUpon>MyRequirements.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="Pages\Requirements\MyRequirements.aspx.designer.cs">
+      <DependentUpon>MyRequirements.aspx</DependentUpon>
+    </Compile>
+    <Content Include="Pages\Requirements\RequirementDetails.aspx" />
+    <Compile Include="Pages\Requirements\RequirementDetails.aspx.cs">
+      <DependentUpon>RequirementDetails.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="Pages\Requirements\RequirementDetails.aspx.designer.cs">
+      <DependentUpon>RequirementDetails.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="Pages\Requirements\RequirementModulePage.cs" />
+  </ItemGroup>
 </Project>
