@@ -668,6 +668,12 @@
             }
         }
 
+        .nx-ad-history { margin-top: 12px; }
+        .nx-ad-history a.nx-ad-history-link {
+            background: #0d2942; color: #fff; padding: 10px 18px;
+            min-height: 44px; text-align: center; max-width: 100%;
+        }
+        .nx-ad-history a.nx-ad-history-link:hover { background: #174669; }
     </style>
 
 </asp:Content>
@@ -830,6 +836,12 @@
                             runat="server"
                             CssClass="nx-ad-status"
                             Text="—" />
+
+                        <div class="nx-ad-history">
+                            <asp:HyperLink ID="lnkApprovalHistory" runat="server"
+                                Text="View Approval History" CssClass="nx-ad-btn nx-ad-history-link"
+                                EnableViewState="false" Visible="false" />
+                        </div>
 
                     </div>
 

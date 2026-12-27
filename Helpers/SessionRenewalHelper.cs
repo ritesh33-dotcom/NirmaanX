@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Security.Cryptography;
 using System.Web;
 using System.Web.Caching;
@@ -9,10 +10,6 @@ namespace NirmaanX.Web.Helpers
 {
     public static class SessionRenewalHelper
     {
-        // =====================================================
-        // CONFIGURATION
-        // =====================================================
-
         private const string CookieName =
             "NirmaanX_LoginRenewal";
 
@@ -22,9 +19,9 @@ namespace NirmaanX.Web.Helpers
         private const int ExpirySeconds = 60;
 
 
-        // =====================================================
+        // =============================================
         // BEGIN SESSION RENEWAL
-        // =====================================================
+        // =============================================
 
         public static void BeginRenewal(UserModel user)
         {
@@ -41,23 +38,12 @@ namespace NirmaanX.Web.Helpers
             HttpContext context = HttpContext.Current;
 
             if (context == null ||
-                context.Session == null)
+                context.Session == null ||
+                !context.Request.IsSecureConnection)
             {
                 throw new InvalidOperationException(
-                    "Session is unavailable.");
+                    "An HTTPS session is required.");
             }
-
-            if (!context.Request.IsSecureConnection)
-            {
-                throw new InvalidOperationException(
-                    "HTTPS is required for login.");
-            }
-
-            // Generate a secure one-time token
-
-            string token = GenerateToken();
-
-            // Store only required session information
 
             UserModel sessionUser = new UserModel
             {
@@ -65,20 +51,23 @@ namespace NirmaanX.Web.Helpers
                 FullName = user.FullName,
                 Email = user.Email,
                 IsActive = user.IsActive,
-                Roles = new System.Collections.Generic.List<string>(
-                    user.Roles)
+                Roles = new List<string>(user.Roles)
             };
 
-            // Temporarily store authenticated user
+            byte[] bytes = new byte[32];
 
-            HttpRuntime.Cache.Insert(
-                CachePrefix + token,
-                sessionUser,
-                null,
-                DateTime.UtcNow.AddSeconds(ExpirySeconds),
-                Cache.NoSlidingExpiration);
+            using (RandomNumberGenerator rng =
+                RandomNumberGenerator.Create())
+            {
+                rng.GetBytes(bytes);
+            }
 
-            // Remove previous session
+            string token = BitConverter
+                .ToString(bytes)
+                .Replace("-", "");
+
+            DateTime expires =
+                DateTime.UtcNow.AddSeconds(ExpirySeconds);
 
             context.Session.Clear();
 
@@ -89,29 +78,20 @@ namespace NirmaanX.Web.Helpers
 
             manager.RemoveSessionID(context);
 
-            // Create secure temporary cookie
+            HttpRuntime.Cache.Insert(
+                CachePrefix + token,
+                sessionUser,
+                null,
+                expires,
+                Cache.NoSlidingExpiration);
 
-            HttpCookie cookie =
-                new HttpCookie(CookieName, token);
-
-            cookie.HttpOnly = true;
-
-            cookie.Secure = true;
-
-            cookie.SameSite = SameSiteMode.Strict;
-
-            cookie.Path = "/";
-
-            cookie.Expires =
-                DateTime.UtcNow.AddSeconds(ExpirySeconds);
-
-            context.Response.Cookies.Set(cookie);
+            SetCookie(context, token, expires);
         }
 
 
-        // =====================================================
-        // CHECK PENDING SESSION RENEWAL
-        // =====================================================
+        // =============================================
+        // CHECK PENDING RENEWAL
+        // =============================================
 
         public static bool HasPendingRenewal()
         {
@@ -130,9 +110,9 @@ namespace NirmaanX.Web.Helpers
         }
 
 
-        // =====================================================
+        // =============================================
         // COMPLETE SESSION RENEWAL
-        // =====================================================
+        // =============================================
 
         public static bool CompleteRenewal()
         {
@@ -148,24 +128,23 @@ namespace NirmaanX.Web.Helpers
             HttpCookie cookie =
                 context.Request.Cookies[CookieName];
 
-            if (cookie == null ||
-                string.IsNullOrWhiteSpace(cookie.Value))
+            if (cookie == null)
             {
                 return false;
             }
 
             string token = cookie.Value;
 
-            // Remove temporary browser cookie
+            SetCookie(
+                context,
+                string.Empty,
+                DateTime.UtcNow.AddDays(-1));
 
-            ClearRenewalCookie();
-
-            if (token.Length != 64)
+            if (string.IsNullOrEmpty(token) ||
+                token.Length != 64)
             {
                 return false;
             }
-
-            // Consume one-time authentication token
 
             UserModel user =
                 HttpRuntime.Cache.Remove(
@@ -180,61 +159,32 @@ namespace NirmaanX.Web.Helpers
                 return false;
             }
 
-            // Initialize authenticated session
-
             context.Session.Clear();
 
             SessionHelper.SetUserSession(user);
 
-            return SessionHelper.IsLoggedIn();
+            return SessionHelper.IsLoggedIn() &&
+                SessionHelper.GetUserID() == user.UserID;
         }
 
 
-        // =====================================================
-        // GENERATE SECURE RANDOM TOKEN
-        // =====================================================
+        // =============================================
+        // SET SECURE COOKIE
+        // =============================================
 
-        private static string GenerateToken()
+        private static void SetCookie(
+            HttpContext context,
+            string token,
+            DateTime expires)
         {
-            byte[] bytes = new byte[32];
-
-            using (RandomNumberGenerator rng =
-                RandomNumberGenerator.Create())
-            {
-                rng.GetBytes(bytes);
-            }
-
-            return BitConverter.ToString(bytes)
-                .Replace("-", string.Empty);
-        }
-
-
-        // =====================================================
-        // REMOVE TEMPORARY COOKIE
-        // =====================================================
-
-        private static void ClearRenewalCookie()
-        {
-            HttpContext context = HttpContext.Current;
-
-            if (context == null)
-            {
-                return;
-            }
-
             HttpCookie cookie =
-                new HttpCookie(CookieName, string.Empty);
+                new HttpCookie(CookieName, token);
 
             cookie.HttpOnly = true;
-
             cookie.Secure = true;
-
             cookie.SameSite = SameSiteMode.Strict;
-
             cookie.Path = "/";
-
-            cookie.Expires =
-                DateTime.UtcNow.AddDays(-1);
+            cookie.Expires = expires;
 
             context.Response.Cookies.Set(cookie);
         }

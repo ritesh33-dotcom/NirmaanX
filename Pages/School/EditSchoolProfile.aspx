@@ -1,4 +1,4 @@
-﻿<%@ Page Title="" Language="C#" MasterPageFile="~/Site.Master" AutoEventWireup="true" CodeBehind="EditSchoolProfile.aspx.cs" Inherits="NirmaanX.Web.Pages.School.EditSchoolProfile" %>
+﻿<%@ Page Title="Edit School Profile" Language="C#" MasterPageFile="~/Site.Master" AutoEventWireup="true" CodeBehind="EditSchoolProfile.aspx.cs" Inherits="NirmaanX.Web.Pages.School.EditSchoolProfile" %>
 <asp:Content ID="Content1"
     ContentPlaceHolderID="HeadContent"
     runat="server">
@@ -328,7 +328,7 @@
 
                 &nbsp; / &nbsp;
 
-                School Profile
+                <asp:HyperLink ID="lnkProfile" runat="server" Text="School Profile" />
 
                 &nbsp; / &nbsp;
 
@@ -380,6 +380,13 @@
                     <asp:Panel ID="pnlEditProfile"
                         runat="server">
 
+                        <asp:Panel ID="pnlCorrection" runat="server" Visible="false" CssClass="nx-edit-notice">
+                            <h2>Correction Required</h2>
+                            <strong>Reviewer Remarks</strong>
+                            <p style="white-space:pre-wrap;overflow-wrap:anywhere"><asp:Literal ID="litRemarks" runat="server" Mode="Encode" /></p>
+                            Correct the requested details below. Resubmitting sends this school back to the verification queue as Pending.
+                        </asp:Panel>
+
                         <!-- Important Notice -->
 
                         <div class="nx-edit-notice">
@@ -394,8 +401,7 @@
 
                             <br />
 
-                            UDISE Code and Verification Status
-                            cannot be modified here.
+                            UDISE code and verification status are read-only.
 
                             <br />
 
@@ -724,13 +730,13 @@
                                 Text="Cancel"
                                 CausesValidation="false"
                                 CssClass="nx-edit-cancel"
-                                Enabled="false" />
+                                OnClick="btnCancel_Click" />
 
                             <asp:Button ID="btnSaveChanges"
                                 runat="server"
                                 Text="Save Changes"
                                 CssClass="nx-edit-save"
-                                Enabled="false" />
+                                OnClick="btnSaveChanges_Click" CausesValidation="false" />
 
                         </div>
 
@@ -745,12 +751,12 @@
     </section>
 
     <script>
-        var editSchoolAddress = document.getElementById(
+var editSchoolAddress = document.getElementById(
             '<%= txtAddress.ClientID %>'
         );
 
 if (editSchoolAddress) {
     editSchoolAddress.setAttribute("maxlength", "300");
 }
-</script>
+    </script>
 </asp:Content>

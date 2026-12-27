@@ -1,7 +1,8 @@
 ﻿using System;
+using System.Data;
 using System.Globalization;
+using System.Linq;
 using System.Web;
-using System.Web.UI;
 using NirmaanX.Web.BLL;
 using NirmaanX.Web.Helpers;
 using NirmaanX.Web.Models;
@@ -10,611 +11,194 @@ namespace NirmaanX.Web.Pages.School
 {
     public partial class SchoolProfile : ProtectedPage
     {
-        // =====================================================
-        // BUSINESS LOGIC LAYER
-        // =====================================================
-
-        private readonly SchoolBLL schoolBLL =
-            new SchoolBLL();
-
-
-        // =====================================================
-        // PAGE VARIABLES
-        // =====================================================
-
-        private bool isAuthorized;
-
-        private bool canEditProfile;
-
-        private int currentSchoolId;
-
-
-        // =====================================================
-        // ALLOWED ROLES
-        // =====================================================
+        private const string Role = "School Representative";
+        private readonly SchoolBLL schoolBLL = new SchoolBLL();
+        private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
         protected override string[] AllowedRoles
         {
-            get
-            {
-                return new string[]
-                {
-                    "School Representative"
-                };
-            }
+            get { return new[] { Role }; }
         }
-
-
-        // =====================================================
-        // INITIALIZE PROTECTED PAGE
-        // =====================================================
 
         protected override void OnInit(EventArgs e)
         {
             if (SessionHelper.IsLoggedIn())
-            {
-                ViewStateUserKey =
-                    Session.SessionID + ":" +
-                    SessionHelper.GetUserID().ToString();
-            }
-
+                ViewStateUserKey = Session.SessionID + ":" + SessionHelper.GetUserID().ToString(Inv);
             base.OnInit(e);
-
-            isAuthorized =
-                SessionHelper.IsLoggedIn() &&
-                SessionHelper.HasRole(
-                    "School Representative");
-
-            if (!isAuthorized)
-            {
-                pnlProfile.Visible = false;
-
-                return;
-            }
         }
 
-
-        // =====================================================
-        // PAGE LOAD
-        // =====================================================
-
-        protected void Page_Load(
-            object sender,
-            EventArgs e)
+        private static bool HasAccess()
         {
-            // Prevent caching private school information
-            Response.Cache.SetCacheability(
-                HttpCacheability.NoCache);
+            return SessionHelper.IsLoggedIn() && SessionHelper.GetUserID() > 0
+                && SessionHelper.HasRole(Role);
+        }
 
+        protected void Page_Load(object sender, EventArgs e)
+        {
+            Response.Cache.SetCacheability(HttpCacheability.NoCache);
             Response.Cache.SetNoStore();
-
-            if (!isAuthorized)
-            {
-                return;
-            }
-
-            // Reset page controls
             lblMessage.Visible = false;
-
             pnlProfile.Visible = false;
+            pnlCorrection.Visible = false;
+            pnlRemarks.Visible = false;
+            lnkEdit.Visible = false;
+            if (!HasAccess()) return;
 
-            btnEditProfile.Visible = false;
-
-            btnEditProfile.Enabled = false;
-
-            lnkSchoolMembers.Visible = false;
-
-            lnkSchoolMembers.NavigateUrl = string.Empty;
-
-            canEditProfile = false;
-
-            // Validate requested school ID
-            if (!int.TryParse(
-                Request.QueryString["SchoolID"],
-                out currentSchoolId) ||
-                currentSchoolId <= 0)
+            string[] ids = Request.QueryString.GetValues("SchoolID");
+            int schoolId;
+            if (ids == null || ids.Length != 1 ||
+                !int.TryParse(ids[0], NumberStyles.None, Inv, out schoolId) || schoolId <= 0)
             {
-                ShowMessage(
-                    "Please select a valid school to view its profile.",
-                    false);
-
+                ShowError("Open a school from My Schools to view its profile.");
                 return;
             }
 
-            // Validate original school selection on postback
-            if (IsPostBack)
+            try
             {
-                object savedSchoolId =
-                    ViewState["ProfileSchoolID"];
-
-                if (!(savedSchoolId is int) ||
-                    (int)savedSchoolId != currentSchoolId)
+                SchoolModel school;
+                SchoolMemberModel member;
+                string representative, message;
+                if (!schoolBLL.TryGetSchoolProfile(schoolId, out school, out member,
+                    out representative, out message))
                 {
-                    ShowMessage(
-                        "Invalid form session. Please reload the page.",
-                        false);
-
+                    ShowError(message);
                     return;
                 }
-            }
 
-            // Retrieve latest profile and permissions
-            if (!LoadSchoolProfile())
-            {
-                return;
+                BindProfile(school, member, representative);
+                pnlProfile.Visible = true;
             }
-
-            if (!IsPostBack)
+            catch (Exception ex)
             {
-                ViewState["ProfileSchoolID"] =
-                    currentSchoolId;
+                System.Diagnostics.Trace.TraceError("School profile lookup failed: {0}", ex.GetType().Name);
+                ShowError("Unable to load the school profile. Please try again.");
             }
         }
 
-
-        // =====================================================
-        // LOAD SCHOOL PROFILE
-        // =====================================================
-
-        private bool LoadSchoolProfile()
+        private void BindProfile(SchoolModel s, SchoolMemberModel member, string representative)
         {
-            SchoolModel school;
+            lblSchoolName.Text = Display(s.SchoolName);
+            lblUDISECode.Text = Display(s.UDISECode);
+            lblSchoolType.Text = Display(s.SchoolType);
+            lblContactNumber.Text = Display(s.ContactNumber);
+            lblCreatedAt.Text = FormatDate(s.CreatedAt);
+            lblUpdatedAt.Text = FormatDate(s.UpdatedAt);
+            lblAddress.Text = Display(s.Address);
+            lblVillageOrCity.Text = Display(s.VillageOrCity);
+            lblTaluka.Text = Display(s.Taluka);
+            lblDistrict.Text = Display(s.District);
+            lblState.Text = Display(s.State);
+            lblPincode.Text = Display(s.Pincode);
+            lblRepresentativeName.Text = Display(representative);
+            lblDesignation.Text = Display(member.Designation);
+            lblMembershipType.Text = member.IsPrimary ? "Primary representative" : "Member";
+            lblJoinedAt.Text = FormatDate(member.JoinedAt);
 
-            SchoolMemberModel member;
+            string query = "?SchoolID=" + s.SchoolID.ToString(Inv);
+            string editUrl = "~/Pages/School/EditSchoolProfile.aspx" + query;
+            lnkMembers.NavigateUrl = "~/Pages/School/SchoolMembers.aspx" + query;
+            bool primary = member.IsActive && member.IsPrimary &&
+                member.UserID == SessionHelper.GetUserID() && member.SchoolID == s.SchoolID;
 
-            string representativeName;
+            // The history DAL restricts member access to the active primary representative.
+            lnkApprovalHistory.Visible = primary;
+            if (primary)
+                lnkApprovalHistory.NavigateUrl = "~/Pages/School/SchoolApprovalHistory.aspx" + query;
 
-            string message;
-
-            // Reset management access
-            canEditProfile = false;
-
-            pnlProfile.Visible = false;
-
-            btnEditProfile.Visible = false;
-
-            btnEditProfile.Enabled = false;
-
-            lnkSchoolMembers.Visible = false;
-
-            lnkSchoolMembers.NavigateUrl = string.Empty;
-
-            // Verify authentication
-            if (!SessionHelper.IsLoggedIn() ||
-                !SessionHelper.HasRole(
-                    "School Representative"))
-            {
-                ShowMessage(
-                    "You are not authorized to access this profile.",
-                    false);
-
-                return false;
-            }
-
-            // Retrieve school profile through BLL
-            bool success =
-                schoolBLL.TryGetSchoolProfile(
-                    currentSchoolId,
-                    out school,
-                    out member,
-                    out representativeName,
-                    out message);
-
-            if (!success)
-            {
-                ShowMessage(
-                    string.IsNullOrWhiteSpace(message)
-                        ? "Unable to load school profile."
-                        : message,
-                    false);
-
-                return false;
-            }
-
-            // Validate school and membership
-            if (school == null ||
-                member == null ||
-                school.SchoolID != currentSchoolId ||
-                member.SchoolID != currentSchoolId ||
-                member.UserID != SessionHelper.GetUserID() ||
-                !member.IsActive)
-            {
-                ShowMessage(
-                    "School profile unavailable or access denied.",
-                    false);
-
-                return false;
-            }
-
-            // Bind school information
-            BindSchoolDetails(school);
-
-            // Bind representative information
-            BindMemberDetails(
-                member,
-                representativeName);
-
-            // Bind verification status
-            BindVerificationStatus(
-                school.VerificationStatus);
-
-            // Configure dynamic profile navigation
-            ConfigureNavigation(
-                school,
-                member);
-
-            // Display authorized profile
-            pnlProfile.Visible = true;
-
-            return true;
-        }
-
-
-        // =====================================================
-        // BIND SCHOOL DETAILS
-        // =====================================================
-
-        private void BindSchoolDetails(
-            SchoolModel school)
-        {
-            // School identity
-            lblSchoolName.Text =
-                DisplayValue(school.SchoolName);
-
-            lblUDISECode.Text =
-                DisplayValue(school.UDISECode);
-
-            // Basic information
-            lblSchoolType.Text =
-                DisplayValue(school.SchoolType);
-
-            lblContactNumber.Text =
-                DisplayValue(school.ContactNumber);
-
-            lblCreatedAt.Text =
-                FormatDate(school.CreatedAt);
-
-            lblUpdatedAt.Text =
-                FormatDate(school.UpdatedAt);
-
-            // Address information
-            lblAddress.Text =
-                DisplayValue(school.Address);
-
-            lblVillageOrCity.Text =
-                DisplayValue(school.VillageOrCity);
-
-            lblTaluka.Text =
-                DisplayValue(school.Taluka);
-
-            lblDistrict.Text =
-                DisplayValue(school.District);
-
-            lblState.Text =
-                DisplayValue(school.State);
-
-            lblPincode.Text =
-                DisplayValue(school.Pincode);
-        }
-
-
-        // =====================================================
-        // BIND SCHOOL REPRESENTATIVE DETAILS
-        // =====================================================
-
-        private void BindMemberDetails(
-            SchoolMemberModel member,
-            string representativeName)
-        {
-            // Representative name
-            lblRepresentativeName.Text =
-                DisplayValue(representativeName);
-
-            // Designation
-            lblDesignation.Text =
-                DisplayValue(member.Designation);
-
-            // Membership type
-            if (member.IsPrimary)
-            {
-                lblMembershipType.Text =
-                    "Primary Representative";
-
-                lblMembershipType.CssClass =
-                    "nx-profile-membership nx-profile-primary";
-            }
-            else
-            {
-                lblMembershipType.Text =
-                    "Regular Member";
-
-                lblMembershipType.CssClass =
-                    "nx-profile-membership nx-profile-regular";
-            }
-
-            // Membership joining date
-            lblJoinedAt.Text =
-                FormatDate(member.JoinedAt);
-        }
-
-
-        // =====================================================
-        // BIND SCHOOL VERIFICATION STATUS
-        // =====================================================
-
-        private void BindVerificationStatus(
-            string verificationStatus)
-        {
-            string status =
-                (verificationStatus ?? string.Empty).Trim();
-
-            switch (status.ToUpperInvariant())
+            switch ((s.VerificationStatus ?? string.Empty).Trim().ToUpperInvariant())
             {
                 case "PENDING":
-
-                    lblVerificationStatus.Text =
-                        "Pending Verification";
-
-                    lblVerificationStatus.CssClass =
-                        "nx-profile-status nx-profile-pending";
-
+                    SetStatus("Pending", "pending");
+                    lnkEdit.Visible = primary;
+                    if (primary) lnkEdit.NavigateUrl = editUrl;
                     break;
-
-
                 case "APPROVED":
-
-                    lblVerificationStatus.Text =
-                        "Approved";
-
-                    lblVerificationStatus.CssClass =
-                        "nx-profile-status nx-profile-approved";
-
+                    SetStatus("Approved", "approved");
                     break;
-
-
-                case "VERIFIED":
-
-                    lblVerificationStatus.Text =
-                        "Verified";
-
-                    lblVerificationStatus.CssClass =
-                        "nx-profile-status nx-profile-approved";
-
-                    break;
-
-
                 case "REJECTED":
-
-                    lblVerificationStatus.Text =
-                        "Rejected";
-
-                    lblVerificationStatus.CssClass =
-                        "nx-profile-status nx-profile-rejected";
-
+                    SetStatus("Rejected", "rejected");
                     break;
-
-
+                case "CHANGESREQUESTED":
+                    SetStatus("Changes Requested", "changes");
+                    BindCorrection(s, primary, editUrl);
+                    break;
                 default:
-
-                    lblVerificationStatus.Text =
-                        string.IsNullOrWhiteSpace(status)
-                            ? "Status unavailable"
-                            : Server.HtmlEncode(status);
-
-                    lblVerificationStatus.CssClass =
-                        "nx-profile-status";
-
+                    SetStatus("Status unavailable", "unknown");
                     break;
             }
         }
 
-
-        // =====================================================
-        // DYNAMIC SCHOOL NAVIGATION
-        // =====================================================
-
-        private void ConfigureNavigation(
-            SchoolModel school,
-            SchoolMemberModel member)
+        private void BindCorrection(SchoolModel school, bool primary, string editUrl)
         {
-            // Reset navigation permissions
-            lnkSchoolMembers.Visible = false;
-
-            lnkSchoolMembers.NavigateUrl = string.Empty;
-
-            btnEditProfile.Visible = false;
-
-            btnEditProfile.Enabled = false;
-
-            canEditProfile = false;
-
-            // Verify authorized membership
-            if (school == null ||
-                member == null ||
-                school.SchoolID <= 0 ||
-                school.SchoolID != currentSchoolId ||
-                member.SchoolID != school.SchoolID ||
-                member.UserID != SessionHelper.GetUserID() ||
-                !member.IsActive)
+            pnlCorrection.Visible = true;
+            if (!primary)
             {
+                litNotice.Text = "Please contact your school's primary representative to review the requested changes.";
                 return;
             }
 
-            // =============================================
-            // SCHOOL MEMBERS NAVIGATION
-            // =============================================
-
-            // Available to all active school members
-            lnkSchoolMembers.NavigateUrl =
-                "~/Pages/School/SchoolMembers.aspx?SchoolID=" +
-                school.SchoolID.ToString(
-                    CultureInfo.InvariantCulture);
-
-            lnkSchoolMembers.Visible = true;
-
-            // Dynamic tooltip
-            lnkSchoolMembers.ToolTip =
-                member.IsPrimary
-                    ? "View and manage school members"
-                    : "View school members";
-
-
-            // =============================================
-            // EDIT SCHOOL PROFILE PERMISSION
-            // =============================================
-
-            bool isPending =
-                string.Equals(
-                    (school.VerificationStatus ??
-                        string.Empty).Trim(),
-                    "Pending",
-                    StringComparison.OrdinalIgnoreCase);
-
-            // Only active primary representative can
-            // edit a pending school profile.
-            canEditProfile =
-                member.IsPrimary &&
-                member.IsActive &&
-                isPending;
-
-            btnEditProfile.Visible = canEditProfile;
-
-            btnEditProfile.Enabled = canEditProfile;
-        }
-
-
-        // =====================================================
-        // EDIT PROFILE BUTTON
-        // =====================================================
-
-        protected void btnEditProfile_Click(
-            object sender,
-            EventArgs e)
-        {
-            // Verify authenticated session
-            if (!isAuthorized ||
-                !IsPostBack ||
-                !SessionHelper.IsLoggedIn() ||
-                !SessionHelper.HasRole(
-                    "School Representative"))
+            DataRow request;
+            string message;
+            if (!schoolBLL.TryGetSchoolCorrectionRequest(school.SchoolID, out request, out message)
+                || request == null)
             {
-                Response.StatusCode = 403;
-
-                ShowMessage(
-                    "Access denied.",
-                    false);
-
+                litNotice.Text = string.IsNullOrWhiteSpace(message)
+                    ? "Reviewer remarks are unavailable. Refresh this profile." : message;
                 return;
             }
 
-            // Verify original profile school ID
-            object savedSchoolId =
-                ViewState["ProfileSchoolID"];
-
-            if (!(savedSchoolId is int) ||
-                (int)savedSchoolId != currentSchoolId ||
-                currentSchoolId <= 0)
+            byte[] version = request["RowVersion"] as byte[];
+            if (Convert.ToInt32(request["SchoolID"], Inv) != school.SchoolID ||
+                school.RowVersion == null || version == null || version.Length != 8 ||
+                !version.SequenceEqual(school.RowVersion))
             {
-                ShowMessage(
-                    "Invalid school selection.",
-                    false);
-
+                litNotice.Text = "This school record has changed. Refresh the profile before editing.";
                 return;
             }
 
-            // Permission was refreshed during Page_Load
-            if (!canEditProfile)
-            {
-                Response.StatusCode = 403;
-
-                ShowMessage(
-                    "You are not authorized to edit this school profile.",
-                    false);
-
-                return;
-            }
-
-            // Dynamic edit profile URL
-            string url =
-                ResolveUrl(
-                    "~/Pages/School/EditSchoolProfile.aspx") +
-                "?SchoolID=" +
-                currentSchoolId.ToString(
-                    CultureInfo.InvariantCulture);
-
-            Response.Redirect(url, false);
-
-            Context.ApplicationInstance.CompleteRequest();
-
-            return;
+            string remarks = Convert.ToString(request["ReviewRemarks"], Inv).Trim();
+            litRemarks.Text = remarks.Length == 0 ? "No remarks provided." : remarks;
+            litReviewDate.Text = request.IsNull("ReviewedAt") ? "—" :
+                Convert.ToDateTime(request["ReviewedAt"], Inv).AddMinutes(330)
+                    .ToString("dd MMM yyyy, hh:mm tt", Inv) + " IST";
+            litNotice.Text = "Review the remarks below before editing your school details.";
+            // Navigation only. The edit page must authorize and validate the save independently.
+            lnkCorrection.NavigateUrl = editUrl;
+            pnlRemarks.Visible = true;
         }
 
-
-        // =====================================================
-        // DISPLAY SAFE DATABASE VALUES
-        // =====================================================
-
-        private string DisplayValue(string value)
+        private void SetStatus(string text, string css)
         {
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                return "—";
-            }
-
-            return Server.HtmlEncode(value.Trim());
+            lblVerificationStatus.Text = text;
+            lblVerificationStatus.CssClass = "nx-profile-status nx-status-" + css;
         }
 
-
-        // =====================================================
-        // FORMAT DATE
-        // =====================================================
-
-        private string FormatDate(DateTime? value)
+        private static string Display(object value)
         {
-            if (!value.HasValue ||
-                value.Value == DateTime.MinValue)
-            {
-                return "—";
-            }
-
-            return value.Value.ToString(
-                "dd MMM yyyy",
-                CultureInfo.InvariantCulture);
+            string text = Convert.ToString(value, Inv).Trim();
+            return string.IsNullOrWhiteSpace(text) ? "—" : HttpUtility.HtmlEncode(text);
         }
 
-
-        // =====================================================
-        // DISPLAY SUCCESS OR ERROR MESSAGE
-        // =====================================================
-
-        private void ShowMessage(
-            string message,
-            bool success)
+        private static string FormatDate(DateTime? date)
         {
+            return date.HasValue ? date.Value.ToString("dd MMM yyyy", Inv) : "—";
+        }
+
+        private void ShowError(string message)
+        {
+            pnlProfile.Visible = false;
+            lblMessage.Text = Display(message);
             lblMessage.Visible = true;
-
-            lblMessage.Text =
-                Server.HtmlEncode(message);
-
-            lblMessage.CssClass = success
-                ? "nx-profile-message nx-profile-success"
-                : "nx-profile-message";
         }
 
-
-        // =====================================================
-        // PREVENT UNAUTHORIZED PAGE RENDERING
-        // =====================================================
-
-        protected override void Render(
-            HtmlTextWriter writer)
+        protected override void OnPreRender(EventArgs e)
         {
-            if (!isAuthorized)
+            if (!HasAccess())
             {
-                return;
+                pnlProfile.Visible = false;
+                lblMessage.Visible = false;
             }
-
-            base.Render(writer);
+            base.OnPreRender(e);
         }
     }
 }

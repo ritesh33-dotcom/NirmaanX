@@ -189,6 +189,17 @@ namespace NirmaanX.Web.DAL
             SchoolModel school,
             int userId)
         {
+            return SaveSchoolProfile(school, userId, null);
+        }
+
+        public bool ResubmitSchoolProfile(SchoolModel school, int userId, int requestId)
+        {
+            if (requestId <= 0) return false;
+            return SaveSchoolProfile(school, userId, requestId);
+        }
+
+        private bool SaveSchoolProfile(SchoolModel school, int userId, int? requestId)
+        {
             if (school == null)
                 throw new ArgumentNullException(nameof(school));
 
@@ -236,20 +247,25 @@ namespace NirmaanX.Web.DAL
             }
 
             const string query = @"
+        SET XACT_ABORT ON;
+        SET NOCOUNT ON;
+        DECLARE @now datetime2(7) = SYSUTCDATETIME();
+        DECLARE @changed TABLE (SchoolID int);
         UPDATE s
         SET
-            s.SchoolName = @SchoolName,
-            s.SchoolType = @SchoolType,
-            s.Address = @Address,
-            s.VillageOrCity = @VillageOrCity,
-            s.Taluka = @Taluka,
-            s.District = @District,
-            s.State = @State,
-            s.Pincode = @Pincode,
-            s.ContactNumber = @ContactNumber,
-            s.UpdatedAt = SYSUTCDATETIME()
+            SchoolName = @SchoolName,
+            SchoolType = @SchoolType,
+            Address = @Address,
+            VillageOrCity = @VillageOrCity,
+            Taluka = @Taluka,
+            District = @District,
+            State = @State,
+            Pincode = @Pincode,
+            ContactNumber = @ContactNumber,
+            UpdatedAt = @now,
+            VerificationStatus = N'Pending'
 
-        OUTPUT INSERTED.RowVersion
+        OUTPUT INSERTED.SchoolID INTO @changed (SchoolID)
 
         FROM dbo.Schools AS s
 
@@ -257,7 +273,21 @@ namespace NirmaanX.Web.DAL
 
           AND s.RowVersion = @RowVersion
 
-          AND s.VerificationStatus = N'Pending'
+          AND (
+              (@RequestID IS NULL AND s.VerificationStatus = N'Pending')
+              OR
+              (@RequestID IS NOT NULL AND s.VerificationStatus = N'ChangesRequested'
+               AND EXISTS (
+                   SELECT 1 FROM dbo.SchoolApprovalHistory AS h
+                   WHERE h.SchoolID = s.SchoolID AND h.ApprovalHistoryID = @RequestID
+                     AND h.NewStatus = N'ChangesRequested'
+                     AND h.ApprovalHistoryID = (
+                         SELECT TOP (1) recent.ApprovalHistoryID FROM dbo.SchoolApprovalHistory AS recent
+                         WHERE recent.SchoolID = s.SchoolID
+                         ORDER BY recent.ReviewedAt DESC, recent.ApprovalHistoryID DESC
+                     )
+               ))
+          )
 
           AND EXISTS
           (
@@ -287,7 +317,19 @@ namespace NirmaanX.Web.DAL
                 AND r.IsActive = 1
 
                 AND r.RoleName = @RoleName
-          );";
+          );
+        IF (SELECT COUNT(*) FROM @changed) <> 1 RETURN;
+
+        IF @RequestID IS NOT NULL
+        BEGIN
+            INSERT INTO dbo.SchoolResubmissions
+                (SchoolID, ApprovalHistoryID, SubmittedBy, SubmittedAt, OldStatus, NewStatus)
+            VALUES (@SchoolID, @RequestID, @UserID, @now, N'ChangesRequested', N'Pending');
+            IF @@ROWCOUNT <> 1 RETURN;
+        END;
+
+        SELECT @SavedVersion = s.RowVersion FROM dbo.Schools AS s
+        WHERE s.SchoolID = @SchoolID AND s.VerificationStatus = N'Pending';";
 
             using (SqlConnection con =
                 DatabaseHelper.GetConnection())
@@ -387,20 +429,25 @@ namespace NirmaanX.Web.DAL
                         8
                     ).Value = school.RowVersion;
 
+                    cmd.Parameters.Add("@RequestID", SqlDbType.Int).Value =
+                        requestId.HasValue ? (object)requestId.Value : DBNull.Value;
+                    SqlParameter token = cmd.Parameters.Add("@SavedVersion", SqlDbType.Binary, 8);
+                    token.Direction = ParameterDirection.Output;
                     con.Open();
-
-                    object result = cmd.ExecuteScalar();
-
-                    // No matching authorized or current record
-                    if (result == null || result == DBNull.Value)
+                    using (SqlTransaction tx = con.BeginTransaction(IsolationLevel.Serializable))
                     {
-                        return false;
+                        cmd.Transaction = tx;
+                        cmd.ExecuteNonQuery();
+                        byte[] version = token.Value as byte[];
+                        if (version == null || version.Length != 8)
+                        {
+                            tx.Rollback();
+                            return false;
+                        }
+                        tx.Commit();
+                        school.RowVersion = version;
+                        return true;
                     }
-
-                    // Store updated concurrency token
-                    school.RowVersion = (byte[])result;
-
-                    return true;
                 }
             }
         }
@@ -1507,6 +1554,54 @@ namespace NirmaanX.Web.DAL
         // GET SCHOOL APPROVAL QUEUE
         // =====================================================
 
+        // Only the active primary representative may read the current correction request.
+        public DataRow GetSchoolCorrectionRequest(int schoolId, int userId)
+        {
+            if (schoolId <= 0 || userId <= 0)
+                return null;
+
+            const string sql = @"
+                SELECT s.SchoolID, s.VerificationStatus, s.RowVersion,
+                       h.ApprovalHistoryID, h.ReviewRemarks, h.ReviewedAt
+                FROM dbo.Schools AS s
+                INNER JOIN dbo.SchoolApprovalHistory AS h
+                    ON h.SchoolID = s.SchoolID
+                   AND h.ApprovalHistoryID = (
+                       SELECT TOP (1) lastReview.ApprovalHistoryID
+                       FROM dbo.SchoolApprovalHistory AS lastReview
+                       WHERE lastReview.SchoolID = s.SchoolID
+                       ORDER BY lastReview.ReviewedAt DESC, lastReview.ApprovalHistoryID DESC
+                   )
+                WHERE s.SchoolID = @SchoolID
+                  AND s.VerificationStatus = N'ChangesRequested'
+                  AND h.NewStatus = s.VerificationStatus
+                  AND EXISTS (
+                      SELECT 1
+                      FROM dbo.SchoolMembers AS sm
+                      INNER JOIN dbo.Users AS u ON u.UserID = sm.UserID
+                      INNER JOIN dbo.UserRoles AS ur ON ur.UserID = u.UserID
+                      INNER JOIN dbo.Roles AS r ON r.RoleID = ur.RoleID
+                      WHERE sm.SchoolID = s.SchoolID AND sm.UserID = @UserID
+                        AND sm.IsActive = 1 AND sm.IsPrimary = 1
+                        AND u.IsActive = 1 AND r.IsActive = 1
+                        AND r.RoleName = N'School Representative'
+                  );";
+
+            using (SqlConnection con = DatabaseHelper.GetConnection())
+            using (SqlCommand cmd = new SqlCommand(sql, con))
+            {
+                cmd.Parameters.Add("@SchoolID", SqlDbType.Int).Value = schoolId;
+                cmd.Parameters.Add("@UserID", SqlDbType.Int).Value = userId;
+                con.Open();
+                DataTable result = new DataTable();
+                using (SqlDataReader reader = cmd.ExecuteReader())
+                {
+                    result.Load(reader);
+                }
+                return result.Rows.Count == 1 ? result.Rows[0] : null;
+            }
+        }
+
         public DataTable GetSchoolApprovalQueue(int reviewerUserId)
         {
             // Validate authenticated reviewer ID
@@ -1727,6 +1822,114 @@ namespace NirmaanX.Web.DAL
             return schools;
         }
 
+        // userId must come from the authenticated session in SchoolBLL.
+        // Zero rows means unavailable or unauthorized. Never expose which one.
+        // The first row contains the school summary, and every row is a timeline event.
+        public DataTable GetSchoolApprovalHistory(int schoolId, int userId)
+        {
+            if (schoolId <= 0)
+                throw new ArgumentOutOfRangeException(nameof(schoolId));
+            if (userId <= 0)
+                throw new ArgumentOutOfRangeException(nameof(userId));
+
+            const string sql = @"
+;WITH AccessInfo AS
+(
+    SELECT s.SchoolID, s.SchoolName, s.UDISECode, s.CreatedAt, s.VerificationStatus,
+        CASE
+          WHEN EXISTS (
+              SELECT 1 FROM dbo.SchoolMembers sm
+              WHERE sm.SchoolID = s.SchoolID AND sm.UserID = @UserID
+                AND sm.IsActive = 1 AND sm.IsPrimary = 1
+          ) AND EXISTS (
+              SELECT 1 FROM dbo.UserRoles ur
+              JOIN dbo.Roles r ON r.RoleID = ur.RoleID
+              WHERE ur.UserID = @UserID AND r.IsActive = 1
+                AND r.RoleName = N'School Representative'
+          ) THEN N'Representative'
+          WHEN NOT EXISTS (
+              SELECT 1 FROM dbo.SchoolMembers sm
+              WHERE sm.SchoolID = s.SchoolID AND sm.UserID = @UserID AND sm.IsActive = 1
+          ) AND EXISTS (
+              SELECT 1 FROM dbo.UserRoles ur
+              JOIN dbo.Roles r ON r.RoleID = ur.RoleID
+              WHERE ur.UserID = @UserID AND r.IsActive = 1
+                AND r.RoleName IN (N'Administrator', N'Verifier')
+          ) THEN N'Reviewer'
+        END AS AccessMode
+    FROM dbo.Schools s
+    WHERE s.SchoolID = @SchoolID
+      AND s.VerificationStatus IN (N'Pending',N'Approved',N'Rejected',N'ChangesRequested')
+      AND EXISTS (SELECT 1 FROM dbo.Users u WHERE u.UserID = @UserID AND u.IsActive = 1)
+),
+Events AS
+(
+    SELECT s.SchoolID, s.CreatedAt AS EventAt, 0 AS EventType, 0 AS EventID,
+           0 AS ReviewOrder, N'Registered' AS Kind,
+           CAST(NULL AS nvarchar(30)) AS OldStatus, N'Pending' AS NewStatus,
+           CAST(NULL AS nvarchar(1000)) AS ReviewRemarks
+    FROM dbo.Schools s WHERE s.SchoolID = @SchoolID
+
+    UNION ALL
+
+    SELECT h.SchoolID, h.ReviewedAt, 1, h.ApprovalHistoryID, h.ApprovalHistoryID,
+           h.NewStatus, h.OldStatus, h.NewStatus, h.ReviewRemarks
+    FROM dbo.SchoolApprovalHistory h WHERE h.SchoolID = @SchoolID
+
+    UNION ALL
+
+    SELECT sr.SchoolID, sr.SubmittedAt, 2, sr.ResubmissionID, sr.ApprovalHistoryID,
+           N'Resubmitted', sr.OldStatus, sr.NewStatus, NULL
+    FROM dbo.SchoolResubmissions sr WHERE sr.SchoolID = @SchoolID
+)
+SELECT a.SchoolID, a.SchoolName, a.UDISECode, a.CreatedAt,
+       a.VerificationStatus, a.AccessMode,
+       SUM(CASE WHEN e.EventType = 1 THEN 1 ELSE 0 END) OVER () AS ReviewCount,
+       SUM(CASE WHEN e.EventType = 2 THEN 1 ELSE 0 END) OVER () AS ResubmissionCount,
+       e.EventID, e.EventAt, e.Kind, e.OldStatus, e.NewStatus AS StatusCode,
+       e.ReviewRemarks,
+       CASE e.Kind
+           WHEN N'Registered' THEN N'School Registered'
+           WHEN N'Approved' THEN N'School Approved'
+           WHEN N'Rejected' THEN N'School Rejected'
+           WHEN N'ChangesRequested' THEN N'Changes Requested'
+           WHEN N'Resubmitted' THEN N'School Resubmitted'
+           ELSE N'Status Updated'
+       END AS EventTitle,
+       CASE WHEN e.OldStatus = N'ChangesRequested' THEN N'Changes Requested'
+            ELSE COALESCE(e.OldStatus, N'') END AS OldStatusText,
+       CASE WHEN e.NewStatus = N'ChangesRequested' THEN N'Changes Requested'
+            ELSE e.NewStatus END AS NewStatusText
+FROM AccessInfo a
+JOIN Events e ON e.SchoolID = a.SchoolID
+WHERE a.AccessMode IS NOT NULL
+ORDER BY e.EventAt, e.ReviewOrder, e.EventType, e.EventID;";
+
+            DataTable history = new DataTable("SchoolApprovalHistory");
+            using (SqlConnection con = DatabaseHelper.GetConnection())
+            using (SqlCommand cmd = new SqlCommand(sql, con))
+            using (SqlDataAdapter adapter = new SqlDataAdapter(cmd))
+            {
+                cmd.Parameters.Add("@SchoolID", SqlDbType.Int).Value = schoolId;
+                cmd.Parameters.Add("@UserID", SqlDbType.Int).Value = userId;
+                con.Open();
+                adapter.Fill(history);
+            }
+
+            // Raw dates stay in UTC. Format only the display fields for the IST timeline.
+            history.Columns.Add("EventDateText", typeof(string));
+            history.Columns.Add("RegisteredAtText", typeof(string));
+            var culture = System.Globalization.CultureInfo.InvariantCulture;
+            foreach (DataRow row in history.Rows)
+            {
+                row["EventDateText"] = Convert.ToDateTime(row["EventAt"], culture)
+                    .AddMinutes(330).ToString("dd MMM yyyy, hh:mm tt", culture);
+                row["RegisteredAtText"] = Convert.ToDateTime(row["CreatedAt"], culture)
+                    .AddMinutes(330).ToString("dd MMM yyyy", culture);
+            }
+            return history;
+        }
+
         public DataRow GetSchoolApprovalDetails(int schoolId, int reviewerUserId)
         {
             if (schoolId <= 0)
@@ -1810,6 +2013,10 @@ namespace NirmaanX.Web.DAL
                 return false;
 
             const string sql = @"
+                SET NOCOUNT ON;
+                SET XACT_ABORT ON;
+                SET @Saved = 0;
+                DECLARE @audit TABLE (ApprovalHistoryID int);
                 DECLARE @now datetime2(7) = SYSUTCDATETIME();
 
                 UPDATE s
@@ -1835,16 +2042,30 @@ namespace NirmaanX.Web.DAL
                         AND sm.UserID = @ReviewerID AND sm.IsActive = 1
                   );
 
-                IF @@ROWCOUNT <> 1
-                BEGIN
-                    SET @Saved = 0;
-                    RETURN;
-                END;
+                -- The guarded update can succeed only from Pending.
+                IF @@ROWCOUNT <> 1 RETURN;
 
                 INSERT INTO dbo.SchoolApprovalHistory
-                    (SchoolID, ReviewerUserID, Decision, Remarks, ReviewedAt)
+                    (SchoolID, OldStatus, NewStatus, ReviewedBy, ReviewRemarks, ReviewedAt)
+                OUTPUT INSERTED.ApprovalHistoryID INTO @audit (ApprovalHistoryID)
                 VALUES
-                    (@SchoolID, @ReviewerID, @Decision, @Remarks, @now);
+                    (@SchoolID, N'Pending', @Decision, @ReviewerID, @Remarks, @now);
+
+                -- Verify both persisted values inside this transaction, including trigger effects.
+                IF (SELECT COUNT(*) FROM @audit) <> 1 RETURN;
+                IF NOT EXISTS
+                (
+                    SELECT 1
+                    FROM @audit a
+                    INNER JOIN dbo.SchoolApprovalHistory h
+                        ON h.ApprovalHistoryID = a.ApprovalHistoryID
+                    INNER JOIN dbo.Schools s ON s.SchoolID = h.SchoolID
+                    WHERE s.SchoolID = @SchoolID
+                      AND s.VerificationStatus = @Decision
+                      AND h.OldStatus = N'Pending'
+                      AND h.NewStatus = @Decision
+                      AND h.ReviewedBy = @ReviewerID
+                ) RETURN;
 
                 SET @Saved = 1;";
 
@@ -1856,16 +2077,16 @@ namespace NirmaanX.Web.DAL
                 {
                     cmd.Parameters.Add("@SchoolID", SqlDbType.Int).Value = schoolId;
                     cmd.Parameters.Add("@ReviewerID", SqlDbType.Int).Value = reviewerUserId;
-                    cmd.Parameters.Add("@Decision", SqlDbType.NVarChar, 20).Value = decision;
+                    cmd.Parameters.Add("@Decision", SqlDbType.NVarChar, 30).Value = decision;
                     cmd.Parameters.Add("@Version", SqlDbType.Binary, 8).Value = expectedRowVersion;
-                    cmd.Parameters.Add("@Remarks", SqlDbType.NVarChar, 500).Value =
+                    cmd.Parameters.Add("@Remarks", SqlDbType.NVarChar, 1000).Value =
                         remarks.Length == 0 ? (object)DBNull.Value : remarks;
 
                     SqlParameter saved = cmd.Parameters.Add("@Saved", SqlDbType.Bit);
                     saved.Direction = ParameterDirection.Output;
                     cmd.ExecuteNonQuery();
 
-                    if (!true.Equals(saved.Value))
+                    if (!(saved.Value is bool) || !(bool)saved.Value)
                     {
                         tx.Rollback();
                         return false;

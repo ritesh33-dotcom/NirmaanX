@@ -60,6 +60,60 @@ namespace NirmaanX.Web.Pages.School
         protected global::System.Web.UI.WebControls.Label lblVerificationStatus;
 
         /// <summary>
+        /// pnlCorrection control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Panel pnlCorrection;
+
+        /// <summary>
+        /// litNotice control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Literal litNotice;
+
+        /// <summary>
+        /// pnlRemarks control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Panel pnlRemarks;
+
+        /// <summary>
+        /// litReviewDate control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Literal litReviewDate;
+
+        /// <summary>
+        /// litRemarks control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Literal litRemarks;
+
+        /// <summary>
+        /// lnkCorrection control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.HyperLink lnkCorrection;
+
+        /// <summary>
         /// lblSchoolType control.
         /// </summary>
         /// <remarks>
@@ -186,21 +240,30 @@ namespace NirmaanX.Web.Pages.School
         protected global::System.Web.UI.WebControls.Label lblJoinedAt;
 
         /// <summary>
-        /// lnkSchoolMembers control.
+        /// lnkMembers control.
         /// </summary>
         /// <remarks>
         /// Auto-generated field.
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
-        protected global::System.Web.UI.WebControls.HyperLink lnkSchoolMembers;
+        protected global::System.Web.UI.WebControls.HyperLink lnkMembers;
 
         /// <summary>
-        /// btnEditProfile control.
+        /// lnkApprovalHistory control.
         /// </summary>
         /// <remarks>
         /// Auto-generated field.
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
-        protected global::System.Web.UI.WebControls.Button btnEditProfile;
+        protected global::System.Web.UI.WebControls.HyperLink lnkApprovalHistory;
+
+        /// <summary>
+        /// lnkEdit control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.HyperLink lnkEdit;
     }
 }

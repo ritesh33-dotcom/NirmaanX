@@ -1,20 +1,9 @@
-﻿<%@ Page Title="School Profile"
-    Language="C#"
-    MasterPageFile="~/Site.Master"
-    AutoEventWireup="true"
-    CodeBehind="SchoolProfile.aspx.cs"
-    Inherits="NirmaanX.Web.Pages.School.SchoolProfile" %>
-
+﻿<%@ Page Title="School Profile" Language="C#" MasterPageFile="~/Site.Master" AutoEventWireup="true" CodeBehind="SchoolProfile.aspx.cs" Inherits="NirmaanX.Web.Pages.School.SchoolProfile" %>
 <asp:Content ID="Content1"
     ContentPlaceHolderID="HeadContent"
     runat="server">
 
     <style>
-
-        /* =========================================
-           SCHOOL PROFILE PAGE
-           ========================================= */
-
         .nx-profile-page {
             background: #FCFBF9;
             padding: 40px 20px 60px;
@@ -25,68 +14,53 @@
         }
 
         .nx-profile-wrapper {
-            max-width: 1180px;
+            max-width: 1100px;
             margin: 0 auto;
         }
 
-        /* Breadcrumb */
-
         .nx-profile-breadcrumb {
-            display: flex;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 10px;
-            margin-bottom: 24px;
-            color: #596A7A;
-            font-size: 15px;
+            font-size: 14px;
+            margin-bottom: 22px;
+            color: #64748B;
         }
 
         .nx-profile-breadcrumb a {
             color: #0D2942;
             text-decoration: none;
-            font-weight: 600;
         }
-
-        .nx-profile-breadcrumb a:hover {
-            text-decoration: underline;
-        }
-
-        /* Profile Header */
 
         .nx-profile-header {
+            background: #0D2942;
+            border-radius: 12px;
+            border-bottom: 5px solid #DF9000;
+            padding: 32px;
             display: flex;
             align-items: center;
             justify-content: space-between;
+            gap: 25px;
             flex-wrap: wrap;
-            gap: 24px;
-            padding: 32px;
-            background: #FFFFFF;
-            border: 1px solid #DFE4E8;
-            border-top: 4px solid #DF9000;
-            border-radius: 12px;
-            margin-bottom: 24px;
-            box-shadow: 0 4px 18px rgba(13, 41, 66, 0.05);
+            margin-bottom: 25px;
         }
 
         .nx-profile-identity {
             display: flex;
             align-items: center;
-            gap: 20px;
-            min-width: 0;
+            gap: 22px;
             flex: 1;
+            min-width: 0;
         }
 
         .nx-profile-icon {
-            width: 76px;
-            height: 76px;
-            min-width: 76px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background: #FFF2D8;
+            width: 80px;
+            height: 80px;
+            background: #FFFFFF;
             color: #0D2942;
-            border-radius: 14px;
-            font-size: 32px;
+            border-radius: 12px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 35px;
+            flex-shrink: 0;
         }
 
         .nx-profile-title {
@@ -94,103 +68,94 @@
         }
 
         .nx-profile-title h1 {
-            color: #0D2942;
+            color: #FFFFFF;
             font-family: Georgia, serif;
-            font-size: 30px;
-            font-weight: 700;
+            font-size: 28px;
             margin: 0 0 10px;
             overflow-wrap: anywhere;
         }
 
         .nx-profile-title p {
-            color: #596A7A;
-            font-size: 16px;
+            color: #DCE6EF;
+            font-size: 15px;
             margin: 0;
-            overflow-wrap: anywhere;
         }
-
-        /* Verification Status */
 
         .nx-profile-status {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 9px 18px;
-            border-radius: 30px;
+            display: inline-block;
+            padding: 8px 17px;
+            border-radius: 20px;
             font-size: 14px;
             font-weight: 600;
-            background: #EDF1F5;
-            color: #374B60;
+            background: #E2E8F0;
+            color: #334155;
         }
 
-        .nx-profile-pending {
+        .nx-status-pending {
             background: #FFF3CD;
-            color: #805400;
-            border: 1px solid #F0D48A;
+            color: #795500;
         }
 
-        .nx-profile-approved {
-            background: #E8F7EF;
-            color: #146C43;
-            border: 1px solid #A3D9BA;
+        .nx-status-approved {
+            background: #DCFCE7;
+            color: #166534;
         }
 
-        .nx-profile-rejected {
-            background: #FDECEC;
-            color: #B42318;
-            border: 1px solid #EAB4B4;
+        .nx-status-rejected {
+            background: #FEE2E2;
+            color: #991B1B;
         }
 
-        /* Information Cards */
+        .nx-status-changes {
+            background: #DBEAFE;
+            color: #1E40AF;
+        }
 
         .nx-profile-card {
             background: #FFFFFF;
-            border: 1px solid #DFE4E8;
-            border-radius: 12px;
+            border: 1px solid #D9DEE5;
+            border-radius: 10px;
             overflow: hidden;
             margin-bottom: 24px;
-            box-shadow: 0 4px 18px rgba(13, 41, 66, 0.04);
+            box-shadow: 0 4px 14px rgba(13,41,66,0.06);
         }
 
         .nx-profile-card-header {
+            background: #F5F7FA;
+            padding: 19px 25px;
+            border-bottom: 1px solid #D9DEE5;
             display: flex;
             align-items: center;
             gap: 12px;
-            padding: 20px 28px;
-            background: #F5F8FB;
-            border-bottom: 1px solid #DFE4E8;
         }
 
         .nx-profile-card-header h2 {
-            margin: 0;
-            color: #0D2942;
             font-family: Georgia, serif;
-            font-size: 22px;
-            font-weight: 700;
+            color: #0D2942;
+            font-size: 21px;
+            margin: 0;
         }
 
         .nx-profile-card-header i {
-            color: #DF9000;
-            font-size: 21px;
+            color: #996000;
+            font-size: 19px;
         }
 
         .nx-profile-card-body {
-            padding: 28px;
+            padding: 26px;
         }
-
-        /* Profile Information Grid */
 
         .nx-profile-grid {
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 26px 36px;
+            gap: 25px 35px;
             margin: 0;
         }
 
         .nx-profile-item {
             min-width: 0;
             padding-bottom: 15px;
-            border-bottom: 1px solid #EDF0F3;
+            border-bottom: 1px solid #E8EDF2;
         }
 
         .nx-profile-full {
@@ -198,219 +163,134 @@
         }
 
         .nx-profile-label {
-            color: #596A7A;
+            color: #64748B;
             font-size: 14px;
-            font-weight: 600;
-            margin-bottom: 8px;
+            font-weight: 500;
+            margin-bottom: 6px;
         }
 
         .nx-profile-value {
-            color: #0D2942;
-            font-size: 17px;
+            color: #17263A;
+            font-size: 16px;
             font-weight: 600;
-            line-height: 1.6;
+            margin: 0;
             overflow-wrap: anywhere;
         }
 
-        .nx-profile-address {
-            white-space: pre-line;
-        }
-
-        /* Representative Membership */
-
-        .nx-profile-membership {
-            display: inline-flex;
-            padding: 6px 14px;
-            border-radius: 20px;
-            font-size: 14px;
-            font-weight: 600;
-        }
-
-        .nx-profile-primary {
-            background: #FFF1D6;
-            color: #805400;
-        }
-
-        .nx-profile-regular {
-            background: #E8F0FA;
-            color: #164C80;
-        }
-
-        /* Action Buttons */
-
         .nx-profile-actions {
             display: flex;
-            align-items: center;
             justify-content: flex-end;
+            gap: 15px;
             flex-wrap: wrap;
-            gap: 14px;
-            margin-top: 28px;
         }
-
-        .nx-profile-edit,
-        .nx-profile-back,
-        .nx-profile-members-btn {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            min-height: 48px;
-            padding: 12px 24px;
-            border-radius: 7px;
-            font-size: 15px;
-            font-weight: 600;
-            text-decoration: none;
-            cursor: pointer;
-            transition: all 0.2s ease;
-        }
-
-        /* Edit Profile */
 
         .nx-profile-edit {
-            background: #DF9000;
-            color: #0D2942;
-            border: 1px solid #DF9000;
+            background: #0D2942;
+            color: #FFFFFF;
+            border: 2px solid #0D2942;
+            border-radius: 6px;
+            padding: 13px 28px;
+            font-weight: 600;
+            font-size: 15px;
+            cursor: pointer;
         }
 
         .nx-profile-edit:hover:not(:disabled) {
-            background: #F2A900;
-            color: #0D2942;
+            background: #173E60;
         }
 
         .nx-profile-edit:disabled {
-            background: #E3E8ED;
-            border-color: #E3E8ED;
-            color: #617282;
+            opacity: 0.7;
             cursor: not-allowed;
         }
 
-        /* School Members */
-
-        .nx-profile-members-btn {
-            background: #0D2942;
-            color: #FFFFFF;
-            border: 1px solid #0D2942;
-        }
-
-        .nx-profile-members-btn:hover {
-            background: #163D5E;
-            color: #FFFFFF;
-            text-decoration: none;
-        }
-
-        /* Back Button */
-
         .nx-profile-back {
+            padding: 13px 25px;
             background: #FFFFFF;
             color: #0D2942;
             border: 1px solid #0D2942;
+            border-radius: 6px;
+            text-decoration: none;
+            font-size: 15px;
+            font-weight: 600;
+            text-align: center;
         }
 
         .nx-profile-back:hover {
-            background: #F0F4F8;
-            color: #0D2942;
-            text-decoration: none;
+            background: #F1F5F9;
         }
-
-        /* Accessibility */
-
-        .nx-profile-edit:focus-visible,
-        .nx-profile-back:focus-visible,
-        .nx-profile-members-btn:focus-visible {
-            outline: 3px solid #DF9000;
-            outline-offset: 3px;
-        }
-
-        /* Notifications */
 
         .nx-profile-message {
             display: block;
+            background: #FFF8E8;
+            color: #654700;
+            border-left: 4px solid #DF9000;
             padding: 16px 20px;
-            margin-bottom: 24px;
-            border-radius: 8px;
-            background: #FFF1F1;
-            color: #B42318;
-            border: 1px solid #EAB4B4;
-            font-size: 15px;
+            border-radius: 5px;
+            margin-bottom: 25px;
         }
-
-        .nx-profile-success {
-            background: #E8F7EF;
-            color: #146C43;
-            border-color: #A3D9BA;
-        }
-
-        /* Responsive Design */
 
         @media (max-width: 768px) {
-
             .nx-profile-page {
-                padding: 24px 14px 40px;
+                padding: 25px 12px 40px;
             }
 
             .nx-profile-header {
-                align-items: flex-start;
-                flex-direction: column;
                 padding: 22px;
+                flex-direction: column;
+                align-items: flex-start;
             }
 
             .nx-profile-identity {
-                width: 100%;
-                gap: 14px;
+                flex-direction: column;
+                align-items: flex-start;
             }
 
             .nx-profile-icon {
-                width: 58px;
-                height: 58px;
-                min-width: 58px;
-                font-size: 25px;
+                width: 65px;
+                height: 65px;
+                font-size: 28px;
             }
 
             .nx-profile-title h1 {
                 font-size: 23px;
             }
 
-            .nx-profile-title p {
-                font-size: 14px;
-            }
-
             .nx-profile-grid {
                 grid-template-columns: 1fr;
-                gap: 20px;
+                gap: 18px;
             }
 
             .nx-profile-card-header {
-                padding: 17px 20px;
-            }
-
-            .nx-profile-card-header h2 {
-                font-size: 19px;
+                padding: 16px;
             }
 
             .nx-profile-card-body {
-                padding: 20px;
-            }
-
-            .nx-profile-value {
-                font-size: 16px;
+                padding: 18px;
             }
 
             .nx-profile-actions {
-                flex-direction: column;
-                align-items: stretch;
+                flex-direction: column-reverse;
             }
 
             .nx-profile-edit,
-            .nx-profile-back,
-            .nx-profile-members-btn {
+            .nx-profile-back {
                 width: 100%;
             }
         }
-
+        .nx-profile-page a.nx-profile-edit {display:inline-block;color:white;text-decoration:none;text-align:center}
+        .nx-profile-page a:focus-visible {outline:3px solid #136bb3;outline-offset:4px}
+        .nx-correction {border:1px solid #edcf8a;border-left:5px solid #d68b00;
+            padding:22px;margin:22px 0;border-radius:10px;background:#fffaee;color:#483516}
+        .nx-correction h2 {font:700 23px Georgia,serif;color:#553600;margin:0 0 10px}
+        .nx-correction p {margin:8px 0 14px}
+        .nx-correction .nx-review-text {white-space:pre-wrap;overflow-wrap:anywhere;
+            background:white;border:1px solid #eedebc;padding:14px;border-radius:6px;color:#142d42}
+        .nx-correction .nx-review-time {font-size:14px;color:#654700}
+        .nx-profile-title {min-width:0;overflow-wrap:anywhere}
     </style>
 
 </asp:Content>
-
 
 <asp:Content ID="Content2"
     ContentPlaceHolderID="MainContent"
@@ -420,46 +300,37 @@
 
         <div class="nx-profile-wrapper">
 
-            <%-- BREADCRUMB --%>
+            <!-- Breadcrumb -->
 
             <nav class="nx-profile-breadcrumb"
                 aria-label="Breadcrumb">
 
-                <a href="~/Default.aspx"
-                    runat="server">
+                <a href="~/Default.aspx" runat="server">
                     Home
                 </a>
 
-                <span aria-hidden="true">/</span>
+                &nbsp; / &nbsp;
 
-                <span>School</span>
-
-                <span aria-hidden="true">/</span>
-
-                <strong aria-current="page">
+                <span aria-current="page">
                     School Profile
-                </strong>
+                </span>
 
             </nav>
 
+            <!-- Notification Message -->
 
-            <%-- NOTIFICATION MESSAGE --%>
+            <div aria-live="polite">
 
-            <asp:Label ID="lblMessage"
-                runat="server"
-                CssClass="nx-profile-message"
-                Visible="false"
-                role="alert" />
+                <asp:Label ID="lblMessage"
+                    runat="server"
+                    CssClass="nx-profile-message"
+                    Visible="false" />
 
+            </div>
 
-            <%-- SCHOOL PROFILE PANEL --%>
+            <asp:Panel ID="pnlProfile" runat="server" Visible="false" EnableViewState="false">
 
-            <asp:Panel ID="pnlProfile"
-                runat="server"
-                Visible="false">
-
-
-                <%-- SCHOOL PROFILE HEADER --%>
+                <!-- School Header -->
 
                 <div class="nx-profile-header">
 
@@ -475,21 +346,16 @@
                         <div class="nx-profile-title">
 
                             <h1>
-
                                 <asp:Label ID="lblSchoolName"
                                     runat="server"
                                     Text="School Profile" />
-
                             </h1>
 
                             <p>
-
                                 UDISE Code:
-
                                 <asp:Label ID="lblUDISECode"
                                     runat="server"
                                     Text="—" />
-
                             </p>
 
                         </div>
@@ -503,8 +369,19 @@
 
                 </div>
 
+                <asp:Panel ID="pnlCorrection" runat="server" Visible="false" CssClass="nx-correction">
+                    <h2>Correction Required</h2>
+                    <asp:Literal ID="litNotice" runat="server" Mode="Encode" />
+                    <asp:Panel ID="pnlRemarks" runat="server" Visible="false">
+                        <p class="nx-review-time">Reviewed on <asp:Literal ID="litReviewDate" runat="server" Mode="Encode" /></p>
+                        <strong>Reviewer Remarks</strong>
+                        <p class="nx-review-text"><asp:Literal ID="litRemarks" runat="server" Mode="Encode" /></p>
+                        <asp:HyperLink ID="lnkCorrection" runat="server" CssClass="nx-profile-edit"
+                            Text="Edit &amp; Resubmit" />
+                    </asp:Panel>
+                </asp:Panel>
 
-                <%-- SCHOOL INFORMATION --%>
+                <!-- Basic Information -->
 
                 <div class="nx-profile-card">
 
@@ -523,67 +400,48 @@
 
                             <div class="nx-profile-item">
 
-                                <div class="nx-profile-label">
-                                    School Type
-                                </div>
+                                <div class="nx-profile-label">School Type</div>
 
                                 <div class="nx-profile-value">
-
                                     <asp:Label ID="lblSchoolType"
                                         runat="server"
                                         Text="—" />
-
                                 </div>
 
                             </div>
 
-
                             <div class="nx-profile-item">
 
-                                <div class="nx-profile-label">
-                                    Contact Number
-                                </div>
+                                <div class="nx-profile-label">Contact Number</div>
 
                                 <div class="nx-profile-value">
-
                                     <asp:Label ID="lblContactNumber"
                                         runat="server"
                                         Text="—" />
-
                                 </div>
 
                             </div>
 
-
                             <div class="nx-profile-item">
 
-                                <div class="nx-profile-label">
-                                    Registration Date
-                                </div>
+                                <div class="nx-profile-label">Registration Date</div>
 
                                 <div class="nx-profile-value">
-
                                     <asp:Label ID="lblCreatedAt"
                                         runat="server"
                                         Text="—" />
-
                                 </div>
 
                             </div>
 
-
                             <div class="nx-profile-item">
 
-                                <div class="nx-profile-label">
-                                    Last Updated
-                                </div>
+                                <div class="nx-profile-label">Last Updated</div>
 
                                 <div class="nx-profile-value">
-
                                     <asp:Label ID="lblUpdatedAt"
                                         runat="server"
                                         Text="—" />
-
                                 </div>
 
                             </div>
@@ -594,8 +452,7 @@
 
                 </div>
 
-
-                <%-- ADDRESS DETAILS --%>
+                <!-- Address Information -->
 
                 <div class="nx-profile-card">
 
@@ -612,101 +469,74 @@
 
                         <div class="nx-profile-grid">
 
-
                             <div class="nx-profile-item nx-profile-full">
 
-                                <div class="nx-profile-label">
-                                    School Address
-                                </div>
+                                <div class="nx-profile-label">School Address</div>
 
-                                <div class="nx-profile-value nx-profile-address"><asp:Label
-                                    ID="lblAddress"
-                                    runat="server"
-                                    Text="—" /></div>
+                                <div class="nx-profile-value">
+                                    <asp:Label ID="lblAddress"
+                                        runat="server"
+                                        Text="—" />
+                                </div>
 
                             </div>
 
-
                             <div class="nx-profile-item">
 
-                                <div class="nx-profile-label">
-                                    Village / City
-                                </div>
+                                <div class="nx-profile-label">Village / City</div>
 
                                 <div class="nx-profile-value">
-
                                     <asp:Label ID="lblVillageOrCity"
                                         runat="server"
                                         Text="—" />
-
                                 </div>
 
                             </div>
 
-
                             <div class="nx-profile-item">
 
-                                <div class="nx-profile-label">
-                                    Taluka
-                                </div>
+                                <div class="nx-profile-label">Taluka</div>
 
                                 <div class="nx-profile-value">
-
                                     <asp:Label ID="lblTaluka"
                                         runat="server"
                                         Text="—" />
-
                                 </div>
 
                             </div>
 
-
                             <div class="nx-profile-item">
 
-                                <div class="nx-profile-label">
-                                    District
-                                </div>
+                                <div class="nx-profile-label">District</div>
 
                                 <div class="nx-profile-value">
-
                                     <asp:Label ID="lblDistrict"
                                         runat="server"
                                         Text="—" />
-
                                 </div>
 
                             </div>
 
-
                             <div class="nx-profile-item">
 
-                                <div class="nx-profile-label">
-                                    State
-                                </div>
+                                <div class="nx-profile-label">State</div>
 
                                 <div class="nx-profile-value">
-
                                     <asp:Label ID="lblState"
                                         runat="server"
                                         Text="—" />
-
                                 </div>
 
                             </div>
 
-
                             <div class="nx-profile-item">
 
-                                <div class="nx-profile-label">
-                                    Pincode
-                                </div>
+                                <div class="nx-profile-label">Pincode</div>
 
                                 <div class="nx-profile-value">
-
                                     <asp:Label ID="lblPincode"
                                         runat="server"
                                         Text="—" />
-
                                 </div>
 
                             </div>
@@ -717,8 +547,7 @@
 
                 </div>
 
-
-                <%-- SCHOOL REPRESENTATIVE DETAILS --%>
+                <!-- Representative Details -->
 
                 <div class="nx-profile-card">
 
@@ -737,67 +566,48 @@
 
                             <div class="nx-profile-item">
 
-                                <div class="nx-profile-label">
-                                    Representative Name
-                                </div>
+                                <div class="nx-profile-label">Representative Name</div>
 
                                 <div class="nx-profile-value">
-
                                     <asp:Label ID="lblRepresentativeName"
                                         runat="server"
                                         Text="—" />
-
                                 </div>
 
                             </div>
 
-
                             <div class="nx-profile-item">
 
-                                <div class="nx-profile-label">
-                                    Designation
-                                </div>
+                                <div class="nx-profile-label">Designation</div>
 
                                 <div class="nx-profile-value">
-
                                     <asp:Label ID="lblDesignation"
                                         runat="server"
                                         Text="—" />
-
                                 </div>
 
                             </div>
 
-
                             <div class="nx-profile-item">
 
-                                <div class="nx-profile-label">
-                                    Membership Type
-                                </div>
+                                <div class="nx-profile-label">Membership Type</div>
 
                                 <div class="nx-profile-value">
-
                                     <asp:Label ID="lblMembershipType"
                                         runat="server"
                                         Text="—" />
-
                                 </div>
 
                             </div>
 
-
                             <div class="nx-profile-item">
 
-                                <div class="nx-profile-label">
-                                    Membership Joined Date
-                                </div>
+                                <div class="nx-profile-label">Member Since</div>
 
                                 <div class="nx-profile-value">
-
                                     <asp:Label ID="lblJoinedAt"
                                         runat="server"
                                         Text="—" />
-
                                 </div>
 
                             </div>
@@ -808,72 +618,15 @@
 
                 </div>
 
-
-                <%-- ACTION BUTTONS --%>
-
-                <%-- =========================================
-     SCHOOL PROFILE NAVIGATION
-     ========================================= --%>
-
-<div class="nx-profile-actions">
-
-    <%-- BACK TO HOME --%>
-
-    <a href="~/Default.aspx"
-        runat="server"
-        class="nx-profile-back">
-
-        <i class="fa-solid fa-house"
-            aria-hidden="true"></i>
-
-        Back to Home
-
-    </a>
-
-
-    <%-- BACK TO MY SCHOOLS --%>
-
-    <a href="~/Pages/School/MySchools.aspx"
-        runat="server"
-        class="nx-profile-back">
-
-        <i class="fa-solid fa-arrow-left"
-            aria-hidden="true"></i>
-
-        Back to My Schools
-
-    </a>
-
-
-    <%-- DYNAMIC SCHOOL MEMBERS NAVIGATION --%>
-
-    <asp:HyperLink
-        ID="lnkSchoolMembers"
-        runat="server"
-        CssClass="nx-profile-members-btn"
-        Visible="false"
-        Text="School Members"
-        ToolTip="View school members" />
-
-
-    <%-- EDIT SCHOOL PROFILE --%>
-
-    <asp:Button
-        ID="btnEditProfile"
-        runat="server"
-        Text="Edit Profile"
-        CssClass="nx-profile-edit"
-        CausesValidation="false"
-        Enabled="false"
-        Visible="false"
-        OnClick="btnEditProfile_Click" />
-
-</div>
-
+                <div class="nx-profile-actions">
+                    <a href="~/Pages/School/MySchools.aspx" runat="server" class="nx-profile-back">Back to My Schools</a>
+                    <asp:HyperLink ID="lnkMembers" runat="server" CssClass="nx-profile-back" Text="School Members" />
+                    <asp:HyperLink ID="lnkApprovalHistory" runat="server"
+                        CssClass="nx-profile-edit" Text="View Approval History"
+                        Visible="false" EnableViewState="false" />
+                    <asp:HyperLink ID="lnkEdit" runat="server" CssClass="nx-profile-edit" Text="Edit Profile" Visible="false" />
+                </div>
             </asp:Panel>
-
         </div>
-
     </section>
-
 </asp:Content>

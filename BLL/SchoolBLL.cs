@@ -182,9 +182,30 @@ namespace NirmaanX.Web.BLL
             }
         }
         // Update school profile
+        private static bool SameProfileText(string a, string b)
+        {
+            return string.Equals((a ?? "").Trim().Replace("\r\n", "\n"),
+                (b ?? "").Trim().Replace("\r\n", "\n"), StringComparison.Ordinal);
+        }
+
         public bool TryUpdateSchoolProfile(
             SchoolModel school,
             out string message)
+        {
+            return TrySaveProfile(school, null, out message);
+        }
+
+        public bool TryResubmitSchoolProfile(SchoolModel school, int requestId, out string message)
+        {
+            if (requestId <= 0)
+            {
+                message = "Reopen the correction request from My Schools.";
+                return false;
+            }
+            return TrySaveProfile(school, requestId, out message);
+        }
+
+        private bool TrySaveProfile(SchoolModel school, int? requestId, out string message)
         {
             message = string.Empty;
 
@@ -327,23 +348,33 @@ namespace NirmaanX.Web.BLL
                     return false;
                 }
 
-                // Verify current editing policy
-                if (!string.Equals(
-                    existingSchool.VerificationStatus,
-                    "Pending",
-                    StringComparison.Ordinal))
+                string expectedStatus = requestId.HasValue ? "ChangesRequested" : "Pending";
+                if (!string.Equals(existingSchool.VerificationStatus, expectedStatus, StringComparison.Ordinal)
+                    || existingSchool.RowVersion == null
+                    || !System.Linq.Enumerable.SequenceEqual(existingSchool.RowVersion, validatedSchool.RowVersion))
                 {
-                    message =
-                        "Only pending school profiles can currently be edited.";
-
+                    message = "The profile has changed. Reopen it from My Schools.";
                     return false;
                 }
 
-                // Update school through DAL
-                bool updated =
-                    schoolDAL.UpdateSchoolProfile(
-                        validatedSchool,
-                        userId);
+                if (requestId.HasValue &&
+                    SameProfileText(existingSchool.SchoolName, validatedSchool.SchoolName) &&
+                    SameProfileText(existingSchool.SchoolType, validatedSchool.SchoolType) &&
+                    SameProfileText(existingSchool.Address, validatedSchool.Address) &&
+                    SameProfileText(existingSchool.VillageOrCity, validatedSchool.VillageOrCity) &&
+                    SameProfileText(existingSchool.Taluka, validatedSchool.Taluka) &&
+                    SameProfileText(existingSchool.District, validatedSchool.District) &&
+                    SameProfileText(existingSchool.State, validatedSchool.State) &&
+                    SameProfileText(existingSchool.Pincode, validatedSchool.Pincode) &&
+                    SameProfileText(existingSchool.ContactNumber, validatedSchool.ContactNumber))
+                {
+                    message = "Make the requested correction before resubmitting.";
+                    return false;
+                }
+
+                bool updated = requestId.HasValue
+                    ? schoolDAL.ResubmitSchoolProfile(validatedSchool, userId, requestId.Value)
+                    : schoolDAL.UpdateSchoolProfile(validatedSchool, userId);
 
                 if (!updated)
                 {
@@ -358,13 +389,15 @@ namespace NirmaanX.Web.BLL
                 school.RowVersion =
                     (byte[])validatedSchool.RowVersion.Clone();
 
-                message =
-                    "School profile updated successfully.";
+                message = requestId.HasValue
+                    ? "Corrections saved. Your school is pending verification."
+                    : "School profile updated successfully.";
 
                 return true;
             }
             catch (SqlException ex)
             {
+                System.Diagnostics.Debug.WriteLine("Profile save SQL " + ex.Number + " line " + ex.LineNumber);
                 Trace.TraceError(
                     "School profile update SQL error: {0}",
                     ex.Number);
@@ -1495,6 +1528,44 @@ namespace NirmaanX.Web.BLL
             return false;
         }
 
+        // Use the authenticated session, never a representative ID supplied by the browser.
+        public bool TryGetSchoolCorrectionRequest(
+            int schoolId, out DataRow request, out string message)
+        {
+            request = null;
+            message = string.Empty;
+            try
+            {
+                if (schoolId <= 0 || !SessionHelper.IsLoggedIn() ||
+                    !SessionHelper.HasRole("School Representative"))
+                {
+                    message = "This correction request is unavailable.";
+                    return false;
+                }
+
+                int userId = SessionHelper.GetUserID();
+                if (userId > 0)
+                    request = schoolDAL.GetSchoolCorrectionRequest(schoolId, userId);
+
+                if (request == null)
+                {
+                    message = "This correction request is unavailable.";
+                    return false;
+                }
+                return true;
+            }
+            catch (SqlException ex)
+            {
+                Trace.TraceError("School correction lookup SQL error: {0}", ex.Number);
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError("School correction lookup error: {0}", ex.GetType().Name);
+            }
+            message = "Unable to load reviewer remarks. Please try again.";
+            return false;
+        }
+
         public bool TryGetSchoolApprovalQueue(out DataTable schools, out string message)
         {
             schools = null;
@@ -1530,6 +1601,87 @@ namespace NirmaanX.Web.BLL
             }
 
             message = "Unable to load school registrations. Please try again later.";
+            return false;
+        }
+
+        // Approval timeline for an authorized representative or reviewer.
+        // The DAL checks active membership and roles against the database.
+        public bool TryGetSchoolApprovalHistory(
+            int schoolId,
+            out DataTable history,
+            out string message)
+        {
+            history = null;
+            message = string.Empty;
+            const string unavailable = "School history is unavailable or access was denied.";
+
+            try
+            {
+                if (!SessionHelper.IsLoggedIn())
+                {
+                    message = "Please sign in to view school approval history.";
+                    return false;
+                }
+
+                int userId = SessionHelper.GetUserID();
+                if (userId <= 0)
+                {
+                    message = "Your session has expired. Please sign in again.";
+                    return false;
+                }
+
+                if (schoolId <= 0)
+                {
+                    message = "Invalid school selection.";
+                    return false;
+                }
+
+                bool representative = SessionHelper.HasRole("School Representative");
+                bool reviewer = SessionHelper.HasRole("Verifier") ||
+                                SessionHelper.HasRole("Administrator");
+                if (!representative && !reviewer)
+                {
+                    message = unavailable;
+                    return false;
+                }
+
+                DataTable events = schoolDAL.GetSchoolApprovalHistory(schoolId, userId);
+                // An authorized school always has at least its registration event.
+                if (events == null || events.Rows.Count == 0)
+                {
+                    message = unavailable;
+                    return false;
+                }
+
+                // Require the database access mode to agree with the signed-in role.
+                foreach (DataRow row in events.Rows)
+                {
+                    string mode = Convert.ToString(row["AccessMode"]);
+                    bool permitted = (representative && mode == "Representative") ||
+                                     (reviewer && mode == "Reviewer");
+                    if (!permitted || row.IsNull("SchoolID") ||
+                        Convert.ToInt32(row["SchoolID"]) != schoolId)
+                    {
+                        message = unavailable;
+                        return false;
+                    }
+                }
+
+                history = events;
+                return true;
+            }
+            catch (SqlException ex)
+            {
+                Trace.TraceError("School approval history SQL error {0} at line {1}.",
+                    ex.Number, ex.LineNumber);
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError("School approval history lookup failed: {0}",
+                    ex.GetType().Name);
+            }
+
+            message = "Unable to load school approval history. Please try again later.";
             return false;
         }
 
@@ -1669,20 +1821,43 @@ namespace NirmaanX.Web.BLL
             }
             catch (SqlException ex)
             {
-                Trace.TraceError("School review SQL error: {0}", ex.Number);
-                if (ex.Number == 1205)
+                string reference = Guid.NewGuid().ToString("N").Substring(0, 12);
+                foreach (SqlError error in ex.Errors)
                 {
-                    message = "The transaction was rolled back. Refresh before trying again.";
-                    return false;
+                    Trace.TraceError(
+                        "School review {0}: school={1}, SQL={2}, state={3}, line={4}, procedure={5}",
+                        reference, schoolId, error.Number, error.State, error.LineNumber, error.Procedure);
+#if DEBUG
+                    Debug.WriteLine("School review " + reference + " SQL " +
+                        error.Number + " at line " + error.LineNumber + ": " + error.Message);
+#endif
                 }
+
+                message = ex.Number == 1205
+                    ? "Review rolled back. Reopen the school from the queue before retrying."
+                    : "Could not confirm the review. Check the current status before retrying.";
+                message += " Reference " + reference + ".";
+#if DEBUG
+                if (System.Web.HttpContext.Current != null &&
+                    System.Web.HttpContext.Current.Request.IsLocal)
+                {
+                    message += " SQL " + ex.Number + ", line " + ex.LineNumber + ".";
+                }
+#endif
+                return false;
             }
             catch (Exception ex)
             {
-                Trace.TraceError("School review failed: {0}", ex.GetType().Name);
+                string reference = Guid.NewGuid().ToString("N").Substring(0, 12);
+                Trace.TraceError("School review {0}: school={1}, exception={2}",
+                    reference, schoolId, ex.GetType().FullName);
+#if DEBUG
+                Debug.WriteLine("School review " + reference + ": " + ex.ToString());
+#endif
+                message = "Could not confirm the review. Check the current status before retrying. Reference "
+                    + reference + ".";
+                return false;
             }
-
-            message = "Could not confirm the review. Refresh and check the school status before retrying.";
-            return false;
         }
 
         // Validate optional fields

@@ -152,13 +152,16 @@
     <Content Include="favicon.ico" />
     <Content Include="Global.asax" />
     <Content Include="Pages\Account\Login.aspx" />
+    <Content Include="Pages\School\Dashboard.aspx" />
     <Content Include="Pages\School\EditSchoolProfile.aspx" />
     <Content Include="Pages\School\MySchools.aspx" />
     <Content Include="Pages\School\SchoolApprovalDetails.aspx" />
+    <Content Include="Pages\School\SchoolApprovalHistory.aspx" />
     <Content Include="Pages\School\SchoolApprovalQueue.aspx" />
     <Content Include="Pages\School\SchoolMembers.aspx" />
     <Content Include="Pages\School\SchoolProfile.aspx" />
     <Content Include="Pages\School\SchoolRegistration.aspx" />
+    <Content Include="Pages\Verifier\Dashboard.aspx" />
     <Content Include="Scripts\bootstrap.bundle.js" />
     <Content Include="Scripts\bootstrap.bundle.min.js" />
     <Content Include="Scripts\bootstrap.esm.js" />
@@ -282,6 +285,13 @@
     <Compile Include="Pages\Account\Login.aspx.designer.cs">
       <DependentUpon>Login.aspx</DependentUpon>
     </Compile>
+    <Compile Include="Pages\School\Dashboard.aspx.cs">
+      <DependentUpon>Dashboard.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Pages\School\Dashboard.aspx.designer.cs">
+      <DependentUpon>Dashboard.aspx</DependentUpon>
+    </Compile>
     <Compile Include="Pages\School\EditSchoolProfile.aspx.cs">
       <DependentUpon>EditSchoolProfile.aspx</DependentUpon>
       <SubType>ASPXCodeBehind</SubType>
@@ -302,6 +312,13 @@
     </Compile>
     <Compile Include="Pages\School\SchoolApprovalDetails.aspx.designer.cs">
       <DependentUpon>SchoolApprovalDetails.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="Pages\School\SchoolApprovalHistory.aspx.cs">
+      <DependentUpon>SchoolApprovalHistory.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Pages\School\SchoolApprovalHistory.aspx.designer.cs">
+      <DependentUpon>SchoolApprovalHistory.aspx</DependentUpon>
     </Compile>
     <Compile Include="Pages\School\SchoolApprovalQueue.aspx.cs">
       <DependentUpon>SchoolApprovalQueue.aspx</DependentUpon>
@@ -330,6 +347,13 @@
     </Compile>
     <Compile Include="Pages\School\SchoolRegistration.aspx.designer.cs">
       <DependentUpon>SchoolRegistration.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="Pages\Verifier\Dashboard.aspx.cs">
+      <DependentUpon>Dashboard.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Pages\Verifier\Dashboard.aspx.designer.cs">
+      <DependentUpon>Dashboard.aspx</DependentUpon>
     </Compile>
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Site.Master.cs">

@@ -211,10 +211,11 @@ namespace NirmaanX.Web.Pages.Account
             // ADMINISTRATOR
             // =============================================
 
-            if (SessionHelper.HasRole("Administrator"))
+            if (SessionHelper.HasRole(
+     "School Representative"))
             {
                 RedirectToPage(
-                    "~/Pages/Admin/Dashboard.aspx");
+                    "~/Pages/School/Dashboard.aspx");
 
                 return;
             }
@@ -226,9 +227,7 @@ namespace NirmaanX.Web.Pages.Account
 
             if (SessionHelper.HasRole("Verifier"))
             {
-                RedirectToPage(
-                    "~/Pages/School/SchoolApprovalQueue.aspx");
-
+                RedirectToPage("~/Pages/Verifier/Dashboard.aspx");
                 return;
             }
 
